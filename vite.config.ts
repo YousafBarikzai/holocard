@@ -13,11 +13,10 @@ export default defineConfig({
       manifest: {
         name: 'HoloCard',
         short_name: 'HoloCard',
-        description: 'Your identity, minted. Collectible holographic identity cards.',
-        theme_color: '#07070A',
-        background_color: '#07070A',
+        description: 'A digital business card, profile and portfolio you can share with a code or a link.',
+        theme_color: '#EEF0EF',
+        background_color: '#EEF0EF',
         display: 'standalone',
-        orientation: 'portrait',
         start_url: '.',
         scope: '.',
         icons: [

@@ -1,196 +1,132 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useMe, useSettings } from '../data/store';
-import { useUI } from '../data/ui-store';
-import { ACCENTS, EMBLEM_IDS, EditionId, Project, newId, safeUrl, LIMITS, hostOf } from '../data/models';
-import { EDITIONS, EDITION_ORDER } from '../editions';
-import { HoloCard } from '../card/HoloCard';
-import { Emblem } from '../card/Emblem';
-import { StageBg, previewWidth } from './Stage';
-import { Field, Seg } from '../ui/ui';
-import { Icon } from '../ui/Icon';
+import { ReactNode, useEffect, useState } from 'react';
+import { Card, CONTACT_KEYS, ContactKey, FILLS, FONTS, LAYOUTS, LIMITS, MOTIONS, newId, ORIENTATIONS, PORTFOLIOS, safeEmail, safePhone, safeUrl, SECTION_TITLES, SHAPES, Style, styleFor, TEMPLATE_INFO, TEMPLATES, TONES, initials } from '../data/models';
+import { useActive, useIdentities, useUI } from '../data/store';
+import { resize } from '../data/image';
+import { ProCard } from '../card/ProCard';
+import { FONT_STACK } from '../card/theme';
+import { ProfilePage } from './ProfilePage';
+import { usePublic } from './Home';
+import { Field, Icon, Seg, Switch } from '../ui/ui';
 
-type Tab = 'identity' | 'edition' | 'brand' | 'story' | 'work';
-const EMOJI = ['🚀', '🎨', '🧠', '⚡', '🔥', '🌊', '🌙', '🦊', '🐙', '🦉', '🌿', '🎧', '🛠️', '📸', '🎮', '☕', '🧪', '🪐', '🌸', '🏔️', '🎹', '🧩', '🦋', '💎'];
-const ICONS = ['✦', '▣', '⌘', '◉', '◆', '❋', '◈', '✺', '🚀', '🎨', '🧪', '📱', '🌐', '🎮', '🤖', '📚'];
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+const opts = <T extends string>(l: readonly T[], names: Partial<Record<T, string>> = {}) => l.map((x) => [x, names[x] ?? cap(x)] as const);
+export const BRAND = ['#1F2F3F', '#1D5240', '#7A2E3A', '#C8402A', '#2E5AA8', '#4B4480', '#33383D'];
 
-function ChipEditor({ label, items, onChange, max = 8, placeholder }: { label: string; items: string[]; onChange: (v: string[]) => void; max?: number; placeholder: string }) {
-  const [v, setV] = useState('');
-  const add = () => { const t = v.trim().slice(0, LIMITS.chip); if (t && !items.includes(t) && items.length < max) onChange([...items, t]); setV(''); };
+export function StudioEditor({ card, patch, patchStyle, dock }: { card: Card; patch: (p: Partial<Card>) => void; patchStyle: (p: Partial<Style>) => void; dock?: ReactNode }) {
+  const [tab, setTab] = useState<'details' | 'design' | 'sections'>('design'), [view, setView] = useState<'card' | 'back' | 'profile'>('card'), pub = usePublic(card), land = card.style.orientation === 'landscape';
   return (
-    <div className="flex flex-col gap-3">
-      <div className="micro flex justify-between"><span>{label}</span><span>{items.length}/{max}</span></div>
-      <div className="flex flex-wrap gap-2">{items.map((s) => <button key={s} className="chip" onClick={() => onChange(items.filter((x) => x !== s))} aria-label={`Remove ${s}`}>{s}<Icon n="x" size={14} /></button>)}</div>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
-        <input className="input" maxLength={LIMITS.chip} value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} disabled={items.length >= max} />
-        <button className="iconbtn flex-none" type="submit" aria-label={`Add ${label}`} disabled={items.length >= max}><Icon n="plus" /></button>
-      </form>
-    </div>
-  );
-}
-
-export function Studio() {
-  const nav = useNavigate();
-  const card = useMe((s) => s.card)!;
-  const { patch, patchBranding, lastSaved } = useMe();
-  const unlocked = useSettings((s) => s.unlocked);
-  const showReveal = useUI((s) => s.showReveal), closeReveal = useUI((s) => s.closeReveal);
-  const [tab, setTab] = useState<Tab>('identity');
-  const [flip, setFlip] = useState(false);
-  const [openProj, setOpenProj] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [ach, setAch] = useState('');
-  const first = useRef(true);
-  useEffect(() => { if (first.current) { first.current = false; return; } setSaved(true); const t = setTimeout(() => setSaved(false), 1600); return () => clearTimeout(t); }, [lastSaved]);
-  const b = card.branding;
-
-  const photo = (f?: File) => {
-    if (!f) return;
-    const img = new Image(); const url = URL.createObjectURL(f);
-    img.onload = () => {
-      const s = 256, c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d')!;
-      const m = Math.min(img.width, img.height); x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, s, s);
-      patch({ avatar: { type: 'photo', value: c.toDataURL('image/jpeg', 0.82) } }); URL.revokeObjectURL(url);
-    };
-    img.src = url;
-  };
-  const setProj = (id: string, p: Partial<Project>) => patch({ projects: card.projects.map((x) => x.id === id ? { ...x, ...p } : x) });
-  const addProj = () => { if (card.projects.length >= LIMITS.projects) return; const id = newId(); patch({ projects: [...card.projects, { id, name: '', description: '', icon: '✦' }] }); setOpenProj(id); };
-
-  return (
-    <div className="absolute inset-0 flex flex-col">
-      <StageBg accent={b.accent} />
-      <div className="relative z-10 flex flex-col h-full" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 10px)' }}>
-        <div className="flex items-center justify-between px-5 h-11 flex-none">
-          <span className="wordmark">Studio</span>
-          <div className="flex items-center gap-2">
-            <span className="micro flex items-center gap-1.5 transition-opacity duration-500" style={{ opacity: saved ? 1 : 0.35, color: saved ? '#7dffb0' : undefined }}><Icon n="check" size={14} />{saved ? 'Saved' : 'Auto-save'}</span>
-            <button className="iconbtn" aria-label="Replay reveal" onClick={() => showReveal(card, closeReveal)}><Icon n="replay" size={19} /></button>
-          </div>
-        </div>
-        <div className="flex justify-center items-center flex-none pt-3 pb-6" style={{ minHeight: 'calc(30dvh * 1.42)' }}>
-          <HoloCard card={card} flipped={flip} onFlip={() => setFlip((f) => !f)} idle width={previewWidth} />
-        </div>
-        <div className="flex-1 min-h-0 flex flex-col rounded-t-[28px] border-t" style={{ background: 'rgba(14,14,20,.88)', borderColor: 'var(--line)', backdropFilter: 'blur(18px)' }}>
-          <div className="px-4 pt-4 pb-3 flex-none overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
-            <Seg<Tab> label="Studio sections" value={tab} onChange={setTab} options={[{ id: 'identity', label: 'Identity' }, { id: 'edition', label: 'Edition' }, { id: 'brand', label: 'Brand' }, { id: 'story', label: 'Story' }, { id: 'work', label: 'Work' }]} />
-          </div>
-          <div className="flex-1 overflow-y-auto px-5 pt-2" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 110px)', scrollbarWidth: 'none' }} key={tab}>
-            <div className="flex flex-col gap-5 enter">
-              {tab === 'identity' && (<>
-                <Field label="Display name"><input className="input" maxLength={32} value={card.displayName} onChange={(e) => patch({ displayName: e.target.value })} /></Field>
-                <Field label="Nickname"><input className="input" maxLength={24} value={card.nickname} onChange={(e) => patch({ nickname: e.target.value })} /></Field>
-                <Field label="Tagline"><input className="input" maxLength={64} value={card.tagline} onChange={(e) => patch({ tagline: e.target.value })} /></Field>
-                <div className="flex flex-col gap-3">
-                  <div className="micro">Avatar</div>
-                  <Seg label="Avatar type" value={card.avatar.type} onChange={(t) => patch({ avatar: { type: t, value: t === card.avatar.type ? card.avatar.value : '' } })} options={[{ id: 'monogram', label: 'Monogram' }, { id: 'emoji', label: 'Emoji' }, { id: 'photo', label: 'Photo' }]} />
-                  {card.avatar.type === 'monogram' && <Field label="Monogram (1–3 letters)"><input className="input" maxLength={3} value={b.monogram} onChange={(e) => patchBranding({ monogram: e.target.value })} style={{ textTransform: 'uppercase', letterSpacing: '.2em' }} /></Field>}
-                  {card.avatar.type === 'emoji' && <div className="grid grid-cols-8 gap-2">{EMOJI.map((e) => <button key={e} className="chip justify-center !px-0 text-xl" aria-pressed={card.avatar.value === e} onClick={() => patch({ avatar: { type: 'emoji', value: e } })} aria-label={`Emoji ${e}`}>{e}</button>)}</div>}
-                  {card.avatar.type === 'photo' && (
-                    <div className="flex flex-col gap-3">
-                      <label className="btn btn-ghost cursor-pointer"><Icon n="camera" size={18} />{card.avatar.value ? 'Change photo' : 'Choose a photo'}<input type="file" accept="image/*" className="sr-only" onChange={(e) => photo(e.target.files?.[0])} /></label>
-                      <p className="text-xs leading-relaxed" style={{ color: 'var(--mute)' }}>Resized to 256px and stored only on this device. Photos are never included in share links.</p>
-                    </div>
-                  )}
-                </div>
-              </>)}
-
-              {tab === 'edition' && (<>
-                <div className="grid grid-cols-2 gap-4">
-                  {EDITION_ORDER.map((e) => {
-                    const locked = EDITIONS[e].secret && !unlocked.includes(e);
-                    return (
-                      <button key={e} disabled={locked} className="flex flex-col items-center gap-3 p-3 rounded-2xl text-center" aria-pressed={card.edition === e} onClick={() => patch({ edition: e as EditionId })}
-                        style={{ border: `1px solid ${card.edition === e ? '#fff' : 'var(--line)'}`, background: card.edition === e ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.02)', opacity: locked ? 0.7 : 1 }}>
-                        {locked ? (
-                          <div className="relative" style={{ width: 96, height: 134, borderRadius: 16, background: 'radial-gradient(circle at 50% 40%,#1a0838,#000)', border: '1px dashed rgba(180,140,255,.5)', display: 'grid', placeItems: 'center', color: '#b48cff' }}><Icon n="lock" size={26} /></div>
-                        ) : <HoloCard card={{ ...card, edition: e }} variant="mini" interactive={false} width="96px" />}
-                        <div><div className="font-display font-semibold text-[15px]">{locked ? '???' : EDITIONS[e].name}</div><div className="text-xs mt-1 leading-snug" style={{ color: 'var(--mute)' }}>{locked ? 'Hold your card to the light.' : EDITIONS[e].blurb}</div></div>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="flex flex-col gap-3"><div className="micro">Effect intensity</div>
-                  <Seg label="Effects" value={b.effect} onChange={(v) => patchBranding({ effect: v })} options={[{ id: 'none', label: 'Calm' }, { id: 'subtle', label: 'Subtle' }, { id: 'full', label: 'Full' }]} />
-                </div>
-              </>)}
-
-              {tab === 'brand' && (<>
-                <div className="flex flex-col gap-3"><div className="micro">Accent colour</div>
-                  <div className="flex gap-3 flex-wrap items-center">
-                    {ACCENTS.map((a) => <button key={a} aria-label={`Accent ${a}`} aria-pressed={b.accent.toLowerCase() === a.toLowerCase()} onClick={() => patchBranding({ accent: a })} className="w-10 h-10 rounded-full" style={{ background: a, boxShadow: b.accent.toLowerCase() === a.toLowerCase() ? '0 0 0 2px #0e0e14, 0 0 0 4px #fff' : 'inset 0 0 0 1px rgba(255,255,255,.2)' }} />)}
-                    <label className="w-10 h-10 rounded-full grid place-items-center cursor-pointer relative overflow-hidden" style={{ background: 'conic-gradient(#f66,#fd6,#6f9,#6df,#96f,#f6c,#f66)' }} aria-label="Custom colour"><input type="color" value={b.accent} onChange={(e) => patchBranding({ accent: e.target.value })} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></label>
-                  </div>
-                </div>
-                <div className="flex flex-col gap-3"><div className="micro">Emblem</div>
-                  <div className="grid grid-cols-4 gap-3">{EMBLEM_IDS.map((id) => <button key={id} aria-label={`Emblem ${id}`} aria-pressed={b.emblem === id} onClick={() => patchBranding({ emblem: id })} className="aspect-square rounded-2xl grid place-items-center" style={{ border: `1px solid ${b.emblem === id ? '#fff' : 'var(--line)'}`, background: b.emblem === id ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.02)' }}><Emblem id={id} className="w-9 h-9" /></button>)}</div>
-                </div>
-                <Field label="Signature"><input className="input" maxLength={22} value={b.signature} onChange={(e) => patchBranding({ signature: e.target.value })} placeholder="How you sign off" /></Field>
-              </>)}
-
-              {tab === 'story' && (<>
-                <Field label={`Biography · ${card.bio.length}/${LIMITS.bio}`}><textarea className="input" rows={4} maxLength={LIMITS.bio} value={card.bio} onChange={(e) => patch({ bio: e.target.value })} placeholder="A few lines about you" /></Field>
-                <ChipEditor label="Skills" items={card.skills} onChange={(v) => patch({ skills: v })} placeholder="e.g. Product design" />
-                <ChipEditor label="Interests" items={card.interests} onChange={(v) => patch({ interests: v })} placeholder="e.g. Climbing" />
-                <div className="flex flex-col gap-3">
-                  <div className="micro flex justify-between"><span>Achievements</span><span>{card.achievements.length}/{LIMITS.achievements}</span></div>
-                  {card.achievements.map((a, i) => <div key={i} className="panel flex items-center gap-3 p-3 pl-4"><span className="flex-1 text-[15px]">{a}</span><button className="iconbtn" style={{ width: 36, height: 36 }} aria-label={`Remove ${a}`} onClick={() => patch({ achievements: card.achievements.filter((_, j) => j !== i) })}><Icon n="x" size={15} /></button></div>)}
-                  <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const t = ach.trim(); if (t && card.achievements.length < LIMITS.achievements) { patch({ achievements: [...card.achievements, t.slice(0, LIMITS.achievement)] }); setAch(''); } }}>
-                    <input className="input" maxLength={LIMITS.achievement} value={ach} onChange={(e) => setAch(e.target.value)} placeholder="e.g. Won a hackathon" />
-                    <button className="iconbtn flex-none" type="submit" aria-label="Add achievement"><Icon n="plus" /></button>
-                  </form>
-                </div>
-              </>)}
-
-              {tab === 'work' && (<>
-                <div className="flex flex-col gap-3">
-                  <div className="micro flex justify-between"><span>Projects</span><span>{card.projects.length}/{LIMITS.projects}</span></div>
-                  {card.projects.map((p) => (
-                    <div key={p.id} className="panel overflow-hidden">
-                      <button className="w-full flex items-center gap-3 p-3 text-left" onClick={() => setOpenProj(openProj === p.id ? null : p.id)} aria-expanded={openProj === p.id}>
-                        <span className="w-10 h-10 rounded-xl grid place-items-center text-lg" style={{ background: 'rgba(255,255,255,.07)' }}>{p.icon}</span>
-                        <span className="flex-1 min-w-0"><span className="block font-medium truncate">{p.name || 'Untitled project'}</span>{p.url && <span className="block text-xs truncate" style={{ color: 'var(--mute)' }}>{hostOf(p.url)}</span>}</span>
-                        <Icon n={openProj === p.id ? 'up' : 'next'} size={18} />
-                      </button>
-                      {openProj === p.id && (
-                        <div className="flex flex-col gap-4 p-4 pt-1 enter">
-                          <Field label="Name"><input className="input" maxLength={LIMITS.projName} value={p.name} onChange={(e) => setProj(p.id, { name: e.target.value })} /></Field>
-                          <Field label="Description"><textarea className="input" rows={2} maxLength={LIMITS.projDesc} value={p.description} onChange={(e) => setProj(p.id, { description: e.target.value })} /></Field>
-                          <div className="flex flex-col gap-2"><div className="micro">Icon</div><div className="flex flex-wrap gap-2">{ICONS.map((i) => <button key={i} className="chip justify-center !px-0 w-10" aria-pressed={p.icon === i} onClick={() => setProj(p.id, { icon: i })}>{i}</button>)}</div></div>
-                          <Field label="Link (https://…)"><input className="input" inputMode="url" autoCapitalize="none" value={p.url ?? ''} onChange={(e) => setProj(p.id, { url: e.target.value })} onBlur={(e) => { const u = safeUrl(e.target.value); setProj(p.id, { url: u || undefined }); }} placeholder="myapp.com" /></Field>
-                          <button className="btn btn-danger" onClick={() => patch({ projects: card.projects.filter((x) => x.id !== p.id) })}><Icon n="trash" size={17} />Remove project</button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                  {card.projects.length < LIMITS.projects && <button className="btn btn-ghost" onClick={addProj}><Icon n="plus" size={18} />Add a project</button>}
-                </div>
-                <LinksEditor />
-              </>)}
-              <button className="btn btn-quiet self-center" onClick={() => nav('/me')}>More in settings</button>
-            </div>
-          </div>
-        </div>
+    <div className="studio">
+      <div className="st-view" aria-label="Live preview" role="region">
+        <div className="st-stage">{view === 'profile' ? <div className="st-page" tabIndex={0} aria-label="Profile preview"><div><ProfilePage card={pub} preview /></div></div>
+          : <ProCard card={pub} flipped={view === 'back'} onFlip={() => setView(view === 'back' ? 'card' : 'back')} size={land ? 'min(80vw, 40dvh, 520px)' : 'min(27dvh, 480px)'} />}</div>
+        <div style={{ width: 'min(300px, 80vw)', padding: '10px 0 12px' }}><Seg label="Preview" value={view} set={setView} options={[['card', 'Front'], ['back', 'Back'], ['profile', 'Profile']]} /></div>
+      </div>
+      <div className="st-edit">
+        <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--line)' }}><Seg label="Edit" value={tab} set={setTab} options={[['design', 'Design'], ['details', 'Details'], ['sections', 'Sections']]} /></div>
+        <div className="st-form" key={tab}><div>
+          {tab === 'design' && <Design card={card} patch={patch} ps={patchStyle} />}
+          {tab === 'details' && <Details card={card} patch={patch} />}
+          {tab === 'sections' && <Sections card={card} patch={patch} ps={patchStyle} />}
+        </div></div>
+        {dock}
       </div>
     </div>
   );
 }
+export function Studio() { const card = useActive()!, { patch, patchStyle } = useIdentities(); return <><h1 className="sr-only">Studio</h1><StudioEditor key={card.id} card={card} patch={patch} patchStyle={patchStyle} /></>; }
 
-function LinksEditor() {
-  const card = useMe((s) => s.card)!, patch = useMe((s) => s.patch);
-  const [label, setLabel] = useState(''); const [url, setUrl] = useState(''); const [err, setErr] = useState('');
-  const add = () => { const u = safeUrl(url); if (!u) { setErr('Enter a valid https link or email'); return; } if (card.links.length >= LIMITS.links) return; patch({ links: [...card.links, { label: label.trim().slice(0, LIMITS.linkLabel) || hostOf(u), url: u }] }); setLabel(''); setUrl(''); setErr(''); };
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="micro flex justify-between"><span>Links</span><span>{card.links.length}/{LIMITS.links}</span></div>
-      {card.links.map((l, i) => <div key={l.url} className="panel flex items-center gap-3 p-3 pl-4"><Icon n="link" size={17} /><span className="flex-1 min-w-0"><span className="block text-[15px] truncate">{l.label}</span><span className="block text-xs truncate" style={{ color: 'var(--mute)' }}>{hostOf(l.url)}</span></span><button className="iconbtn" style={{ width: 36, height: 36 }} aria-label={`Remove ${l.label}`} onClick={() => patch({ links: card.links.filter((_, j) => j !== i) })}><Icon n="x" size={15} /></button></div>)}
-      {card.links.length < LIMITS.links && (
-        <div className="flex flex-col gap-2">
-          <div className="flex gap-2"><input className="input" style={{ flex: '0 0 36%' }} maxLength={LIMITS.linkLabel} placeholder="Label" value={label} onChange={(e) => setLabel(e.target.value)} /><input className="input" inputMode="url" autoCapitalize="none" placeholder="github.com/you" value={url} onChange={(e) => { setUrl(e.target.value); setErr(''); }} /></div>
-          {err && <div className="text-sm" style={{ color: '#ff9a9a' }}>{err}</div>}
-          <button className="btn btn-ghost" onClick={add}><Icon n="plus" size={18} />Add link</button>
-        </div>
-      )}
-    </div>
-  );
+export function TemplatePicker({ card, set }: { card: Card; set: (s: Style) => void }) {
+  return <div className="scroller" role="group" aria-label="Template">{TEMPLATES.map((t) => {
+    const st = styleFor(t, { layout: card.style.layout, orientation: card.style.orientation, portfolio: card.style.portfolio, motion: card.style.motion });
+    return <button key={t} type="button" className="opt" aria-pressed={card.style.template === t} style={{ width: 188 }} onClick={() => set(st)}><span style={{ display: 'grid', placeItems: 'center', height: 104, marginBottom: 10 }}><ProCard still card={{ ...card, style: { ...st, orientation: 'landscape' } }} size="162px" /></span><span className="h3" style={{ display: 'block' }}>{TEMPLATE_INFO[t].name}</span><span className="small mute" style={{ display: 'block' }}>{TEMPLATE_INFO[t].blurb}</span></button>;
+  })}</div>;
+}
+function Colour({ label, value, set }: { label: string; value: string; set: (v: string) => void }) {
+  return <div className="stack" style={{ '--g': '8px' } as any}><span className="h3" style={{ fontSize: 14 }}>{label}</span><div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>{BRAND.map((c) => <button type="button" key={c} className="sw-c" style={{ background: c }} aria-label={`${label} ${c}`} aria-pressed={value === c} onClick={() => set(c)} />)}<label className="chip" style={{ minHeight: 44 }}><input type="color" value={value.toLowerCase()} onChange={(e) => set(e.target.value.toUpperCase())} aria-label={`Custom ${label.toLowerCase()}`} style={{ width: 26, height: 26, border: 0, padding: 0, background: 'none' }} />{value}</label></div></div>;
+}
+const Group = ({ title, children }: { title: string; children: ReactNode }) => <section className="stack" style={{ '--g': '10px' } as any}><h2 className="h3">{title}</h2>{children}</section>;
+
+function Design({ card, patch, ps }: { card: Card; patch: (p: Partial<Card>) => void; ps: (p: Partial<Style>) => void }) {
+  const s = card.style;
+  return <div className="stack" style={{ '--g': '28px' } as any}>
+    <Group title="Template"><TemplatePicker card={card} set={ps} /></Group>
+    <Group title="Photo and logo">
+      <Upload label="Professional photograph" value={card.photo} make={(f) => resize(f, 640, { cover: true, q: 0.84 })} set={(photo) => { patch({ photo }); if (photo) ps({ layout: 'photo' }); }} />
+      <Upload label="Logo" value={card.logo} make={(f) => resize(f, 480, { type: 'image/webp', q: 0.9 })} set={(logo) => patch({ logo })} />
+      <Field label="Monogram" hint={card.logo ? 'Your logo is shown instead while one is set.' : 'Up to three characters.'}><input className="in" style={{ maxWidth: 140 }} maxLength={LIMITS.monogram} value={card.monogram} placeholder={initials(card.name)} onChange={(e) => patch({ monogram: e.target.value })} /></Field>
+    </Group>
+    <Group title="Card layout"><Seg label="Card layout" value={s.layout} set={(layout) => ps({ layout })} options={opts(LAYOUTS)} />{s.layout === 'photo' && !card.photo && <p className="small mute">Add a photograph to use this layout. Until then the card shows Signature.</p>}
+      <Seg label="Orientation" value={s.orientation} set={(orientation) => ps({ orientation })} options={opts(ORIENTATIONS)} /></Group>
+    <Group title="Brand colours"><Seg label="Background" value={s.tone} set={(tone) => ps({ tone })} options={opts(TONES, { brand: 'Brand colour' })} /><Colour label="Primary" value={s.primary} set={(primary) => ps({ primary })} /><Colour label="Secondary" value={s.secondary} set={(secondary) => ps({ secondary })} /><p className="small mute">Text colours adjust themselves to stay readable.</p></Group>
+    <Group title="Typography"><div className="opts">{FONTS.map((f) => { const x = FONT_STACK[f === 'template' ? TEMPLATE_INFO[s.template].font : f]; return <button type="button" key={f} className="opt" aria-pressed={s.font === f} onClick={() => ps({ font: f })}><span style={{ display: 'block', fontFamily: x.display, fontWeight: x.weight, fontStretch: x.stretch, fontSize: 24, lineHeight: 1.2, letterSpacing: x.track }}>{card.name.split(' ')[0] || 'Aa'}</span><span className="small mute">{f === 'template' ? 'Template default' : x.name}</span></button>; })}</div></Group>
+    <Group title="Contact buttons"><Seg label="Button shape" value={s.buttonShape} set={(buttonShape) => ps({ buttonShape })} options={opts(SHAPES)} /><Seg label="Button fill" value={s.buttonFill} set={(buttonFill) => ps({ buttonFill })} options={opts(FILLS)} /></Group>
+    <Group title="Motion"><Seg label="Animation intensity" value={s.motion} set={(motion) => ps({ motion })} options={[['still', 'Still'], ['subtle', 'Subtle'], ['fluid', 'Fluid']] as const} /></Group>
+  </div>;
+}
+function Upload({ label, value, make, set }: { label: string; value: string; make: (f: File) => Promise<string>; set: (v: string) => void }) {
+  const say = useUI((s) => s.say);
+  return <div className="bar">{value && <img src={value} alt="" style={{ width: 56, height: 56, objectFit: 'contain', borderRadius: 6, background: 'var(--bg)' }} />}<div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: 14 }}>{label}</div><div className="small mute">Kept on this device</div></div>{value && <button type="button" className="ib" aria-label={`Remove ${label.toLowerCase()}`} onClick={() => set('')}><Icon n="trash" size={20} /></button>}
+    <label className="btn alt" style={{ position: 'relative' }}>{value ? 'Replace' : 'Add'}<input type="file" accept="image/*" aria-label={`${value ? 'Replace' : 'Add'} ${label.toLowerCase()}`} style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', cursor: 'pointer' }} onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { set(await make(f)); } catch { say('That image could not be read. Try a JPEG or PNG.'); } }} /></label></div>;
+}
+
+/** Text that is only stored once it is valid, so half-typed addresses never reach the card. */
+function Checked({ label, value, check, set, type, hint }: { label: string; value: string; check: (s: string) => string; set: (v: string) => void; type: string; hint: string }) {
+  const [t, setT] = useState(value), [touched, setTouched] = useState(false), bad = touched && !!t.trim() && !check(t);
+  useEffect(() => { if (check(t) !== value) setT(value); }, [value]); // eslint-disable-line
+  return <Field label={label}><input className="in" type={type} inputMode={type as any} autoCapitalize="none" maxLength={LIMITS.url} value={t} aria-invalid={bad} onBlur={() => setTouched(true)} onChange={(e) => { setT(e.target.value); set(check(e.target.value)); }} />{bad && <span className="small" style={{ color: 'var(--warn)', fontWeight: 400 }}>{hint}</span>}</Field>;
+}
+function Details({ card, patch }: { card: Card; patch: (p: Partial<Card>) => void }) {
+  const c = (k: ContactKey, v: string) => patch({ contact: { ...card.contact, [k]: v } });
+  const T = (k: 'name' | 'title' | 'company' | 'preferredName', label: string, max: number, hint?: string) => <Field label={label} hint={hint}><input className="in" maxLength={max} value={card[k]} onChange={(e) => patch({ [k]: e.target.value })} /></Field>;
+  return <div className="stack">
+    {T('name', 'Name', LIMITS.name)}{T('title', 'Professional title', LIMITS.title)}{T('company', 'Company', LIMITS.company)}{T('preferredName', 'Preferred name', LIMITS.preferred, 'Optional. What people should call you.')}
+    <h2 className="h2" style={{ marginTop: 14 }}>Contact information</h2><p className="small mute">Private until you switch it to public.</p>
+    <Checked label="Email" type="email" value={card.contact.email} check={safeEmail} set={(v) => c('email', v)} hint="Check this address." /><Checked label="Phone" type="tel" value={card.contact.phone} check={safePhone} set={(v) => c('phone', v)} hint="Check this number." /><Checked label="Website" type="url" value={card.contact.website} check={(s) => { const x = safeUrl(s); return x.startsWith('https:') ? x : ''; }} set={(v) => c('website', v)} hint="Check this address." />
+    <Field label="Location"><input className="in" maxLength={LIMITS.short} value={card.contact.location} onChange={(e) => c('location', e.target.value)} /></Field>
+    <div className="box">{CONTACT_KEYS.map((k) => <div className="li" key={k}><span className="sp h3">{cap(k)} is public</span><Switch label={`${cap(k)} is public`} on={card.publicContact[k]} set={(v) => patch({ publicContact: { ...card.publicContact, [k]: v } })} /></div>)}</div>
+  </div>;
+}
+
+type FieldDef = { k: string; label: string; max: number; long?: boolean; url?: boolean; image?: boolean };
+const LISTS = {
+  experience: { add: 'Add a role', max: LIMITS.rows, f: [{ k: 'role', label: 'Role', max: 60 }, { k: 'company', label: 'Company', max: 60 }, { k: 'period', label: 'Dates', max: 32 }, { k: 'description', label: 'What you did', max: LIMITS.desc, long: true }] },
+  qualifications: { add: 'Add a qualification', max: LIMITS.rows, f: [{ k: 'name', label: 'Qualification', max: 60 }, { k: 'issuer', label: 'Awarded by', max: 60 }, { k: 'year', label: 'Year', max: 16 }] },
+  services: { add: 'Add a service', max: LIMITS.rows, f: [{ k: 'name', label: 'Service', max: 60 }, { k: 'description', label: 'Description', max: LIMITS.desc, long: true }] },
+  projects: { add: 'Add a project', max: LIMITS.projects, f: [{ k: 'name', label: 'Project name', max: 60 }, { k: 'description', label: 'Description', max: LIMITS.desc, long: true }, { k: 'url', label: 'Link', max: LIMITS.url, url: true }, { k: 'image', label: 'Image', max: 0, image: true }] },
+  links: { add: 'Add a link', max: LIMITS.links, f: [{ k: 'label', label: 'Label', max: 28 }, { k: 'url', label: 'Address', max: LIMITS.url, url: true }] }
+} as Record<string, { add: string; max: number; f: FieldDef[] }>;
+const move = <T,>(a: T[], i: number, d: number) => { const x = [...a]; [x[i], x[i + d]] = [x[i + d], x[i]]; return x; };
+
+function Sections({ card, patch, ps }: { card: Card; patch: (p: Partial<Card>) => void; ps: (p: Partial<Style>) => void }) {
+  const [open, setOpen] = useState<string | null>(null), S = card.sections;
+  return <div className="stack">
+    <p className="small mute">Open a section to edit it. Use the arrows to change the order on your profile. Hidden sections stay on this device.</p>
+    <div className="box">{S.map((s, i) => { const name = s.title || SECTION_TITLES[s.id], on = open === s.id; return <div key={s.id} style={{ borderTop: i ? '1px solid var(--line)' : 0 }}>
+      <div className="bar" style={{ gap: 2, padding: '6px 14px 6px 4px' }}>
+        <button type="button" className="ib" disabled={!i} aria-label={`Move ${name} up`} onClick={() => patch({ sections: move(S, i, -1) })}><Icon n="up" size={19} /></button><button type="button" className="ib" style={{ marginLeft: -8 }} disabled={i === S.length - 1} aria-label={`Move ${name} down`} onClick={() => patch({ sections: move(S, i, 1) })}><Icon n="down" size={19} /></button>
+        <button type="button" aria-expanded={on} onClick={() => setOpen(on ? null : s.id)} className="h3" style={{ flex: 1, minHeight: 48, textAlign: 'left', background: 'none', border: 0, cursor: 'pointer', opacity: s.visible ? 1 : 0.6 }}>{name}</button>
+        <Switch label={`Show ${name}`} on={s.visible} set={(v) => patch({ sections: S.map((x) => (x.id === s.id ? { ...x, visible: v } : x)) })} />
+      </div>
+      {on && <div className="stack" style={{ padding: '6px 16px 20px' }}>
+        {s.id === 'contact' ? <p className="small mute">Edit contact information in Details.</p> : s.id === 'intro' ? <Field label="Professional introduction" hint={`${card.intro.length} of ${LIMITS.intro}`}><textarea className="in" rows={6} maxLength={LIMITS.intro} value={card.intro} onChange={(e) => patch({ intro: e.target.value })} /></Field>
+          : LISTS[s.id] ? <Rows id={s.id} items={(card as any)[s.id]} set={(v) => patch({ [s.id]: v } as any)} /> : <Words label={name} long={s.id === 'achievements'} items={card[s.id as 'skills']} set={(v) => patch({ [s.id]: v } as any)} />}
+        {s.id === 'projects' && <><span className="h3" style={{ fontSize: 14 }}>Portfolio arrangement</span><Seg label="Portfolio arrangement" value={card.style.portfolio} set={(portfolio) => ps({ portfolio })} options={opts(PORTFOLIOS)} /><p className="small mute">Project images stay on this device and are not part of shared links.</p></>}
+        <Field label="Section heading"><input className="in" maxLength={LIMITS.section} value={s.title} placeholder={SECTION_TITLES[s.id]} onChange={(e) => patch({ sections: S.map((x) => (x.id === s.id ? { ...x, title: e.target.value } : x)) })} /></Field>
+      </div>}
+    </div>; })}</div>
+  </div>;
+}
+function Rows({ id, items, set }: { id: string; items: any[]; set: (v: any[]) => void }) {
+  const d = LISTS[id], up = (i: number, k: string, v: string) => set(items.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  return <>{items.map((x, i) => <div key={x.id ?? i} className="stack" style={{ '--g': '12px', background: 'var(--bg)', borderRadius: 12, padding: 14 } as any}>
+    <div className="bar" style={{ gap: 0 }}><span className="small mute" style={{ flex: 1 }}>{i + 1} of {items.length}</span><button type="button" className="ib" disabled={!i} aria-label={`Move item ${i + 1} up`} onClick={() => set(move(items, i, -1))}><Icon n="up" size={18} /></button><button type="button" className="ib" disabled={i === items.length - 1} aria-label={`Move item ${i + 1} down`} onClick={() => set(move(items, i, 1))}><Icon n="down" size={18} /></button><button type="button" className="ib" aria-label={`Delete item ${i + 1}`} onClick={() => set(items.filter((_, j) => j !== i))}><Icon n="trash" size={18} /></button></div>
+    {d.f.map((f) => f.image ? <Upload key={f.k} label={f.label} value={x[f.k] ?? ''} make={(file) => resize(file, 900, { q: 0.74 })} set={(v) => up(i, f.k, v)} /> : f.url ? <Checked key={f.k} label={f.label} type="url" value={x[f.k] ?? ''} check={safeUrl} set={(v) => up(i, f.k, v)} hint="Enter a full web address, such as example.com" />
+      : <Field key={f.k} label={f.label}>{f.long ? <textarea className="in" rows={3} maxLength={f.max} value={x[f.k] ?? ''} onChange={(e) => up(i, f.k, e.target.value)} /> : <input className="in" maxLength={f.max} value={x[f.k] ?? ''} onChange={(e) => up(i, f.k, e.target.value)} />}</Field>)}
+  </div>)}{items.length < d.max && <button type="button" className="btn alt" onClick={() => set([...items, { id: newId(), ...Object.fromEntries(d.f.map((f) => [f.k, ''])) }])}><Icon n="plus" size={18} />{d.add}</button>}</>;
+}
+export function Words({ label, items, set, long }: { label: string; items: string[]; set: (v: string[]) => void; long?: boolean }) {
+  const [t, setT] = useState(''), max = long ? LIMITS.items : LIMITS.chips;
+  const add = () => { const v = t.trim(); if (v && !items.includes(v)) set([...items, v]); setT(''); };
+  return <div className="stack" style={{ '--g': '10px' } as any}>{items.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{items.map((x) => <button type="button" className="chip" key={x} aria-label={`Remove ${x}`} style={long ? { whiteSpace: 'normal', borderRadius: 12, textAlign: 'left', padding: '8px 14px' } : {}} onClick={() => set(items.filter((y) => y !== x))}>{x}<Icon n="x" size={15} /></button>)}</div>}
+    {items.length < max && <div className="bar"><input className="in" aria-label={`Add to ${label}`} maxLength={long ? LIMITS.item : LIMITS.chip} value={t} onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /><button type="button" className="btn alt" onClick={add}>Add</button></div>}</div>;
 }

@@ -1,143 +1,161 @@
-export type EditionId = 'obsidian' | 'aurora' | 'chrome' | 'gold' | 'singularity';
-export type EmblemId = 'prism' | 'orbit' | 'crest' | 'bolt' | 'wave' | 'lotus' | 'node' | 'star';
-export type EffectLevel = 'none' | 'subtle' | 'full';
+export const TEMPLATES = ['executive', 'creative', 'technology', 'entrepreneur', 'minimalist'] as const;
+export const FONTS = ['template', 'serif', 'sans', 'expressive', 'technical', 'grotesk'] as const;
+export const LAYOUTS = ['signature', 'centred', 'photo'] as const;
+export const ORIENTATIONS = ['landscape', 'portrait'] as const;
+export const TONES = ['light', 'dark', 'brand'] as const;
+export const SHAPES = ['rounded', 'pill', 'square'] as const;
+export const FILLS = ['solid', 'outline', 'soft'] as const;
+export const PORTFOLIOS = ['featured', 'grid', 'list'] as const;
+export const MOTIONS = ['subtle', 'still', 'fluid'] as const;
+export const PURPOSES = ['business', 'networking', 'freelance', 'event'] as const;
+export const SECTION_IDS = ['intro', 'experience', 'qualifications', 'services', 'projects', 'skills', 'achievements', 'interests', 'links', 'contact'] as const;
+export const CONTACT_KEYS = ['email', 'phone', 'website', 'location'] as const;
 
-export const EDITION_IDS: EditionId[] = ['obsidian', 'aurora', 'chrome', 'gold', 'singularity'];
-export const EMBLEM_IDS: EmblemId[] = ['prism', 'orbit', 'crest', 'bolt', 'wave', 'lotus', 'node', 'star'];
+export type TemplateId = (typeof TEMPLATES)[number];
+export type FontId = (typeof FONTS)[number];
+export type SectionId = (typeof SECTION_IDS)[number];
+export type ContactKey = (typeof CONTACT_KEYS)[number];
+export type Purpose = (typeof PURPOSES)[number];
+export type Motion = (typeof MOTIONS)[number];
 
+export interface Style {
+  template: TemplateId; font: FontId; layout: (typeof LAYOUTS)[number]; orientation: (typeof ORIENTATIONS)[number];
+  tone: (typeof TONES)[number]; primary: string; secondary: string;
+  buttonShape: (typeof SHAPES)[number]; buttonFill: (typeof FILLS)[number]; portfolio: (typeof PORTFOLIOS)[number]; motion: Motion;
+}
+export interface Section { id: SectionId; visible: boolean; title: string }
+export interface Experience { id: string; role: string; company: string; period: string; description: string }
+export interface Qualification { id: string; name: string; issuer: string; year: string }
+export interface Service { id: string; name: string; description: string }
+export interface Project { id: string; name: string; description: string; url: string; image: string }
 export interface Link { label: string; url: string }
-export interface Project { id: string; name: string; description: string; icon: string; url?: string }
-export interface Avatar { type: 'monogram' | 'emoji' | 'photo'; value: string }
-export interface Branding { accent: string; monogram: string; emblem: EmblemId; signature: string; effect: EffectLevel }
 
-export interface CardProfile {
-  v: 1;
+export interface Card {
+  v: 2;
   id: string;
-  serial: string;
-  mintedAt: string;
-  displayName: string;
-  nickname: string;
-  tagline: string;
-  bio: string;
-  avatar: Avatar;
-  interests: string[];
-  skills: string[];
-  achievements: string[];
-  projects: Project[];
-  links: Link[];
-  edition: EditionId;
-  branding: Branding;
+  /** Stable public id used so a re-shared card updates the saved contact instead of duplicating it. */
+  shareId: string;
+  label: string; purpose: Purpose; updatedAt: string;
+  name: string; preferredName: string; title: string; company: string;
+  monogram: string; photo: string; logo: string;
+  contact: Record<ContactKey, string>;
+  publicContact: Record<ContactKey, boolean>;
+  intro: string; experience: Experience[]; qualifications: Qualification[]; services: Service[]; projects: Project[];
+  skills: string[]; achievements: string[]; interests: string[]; links: Link[];
+  sections: Section[];
+  style: Style;
+  /** Items the owner has confirmed as public in the share review. */
+  reviewed: string[];
 }
+export interface Note { id: string; text: string; at: string }
+export interface Contact { id: string; card: Card; savedAt: string; favourite: boolean; categories: string[]; notes: Note[]; source: 'link' | 'manual' | 'import' }
 
-/** What the owner chooses to include when sharing. Name, avatar, edition and branding are always the card face. */
-export interface SharePrefs {
-  bio: boolean; interests: boolean; skills: boolean; achievements: boolean; projects: boolean; links: boolean;
-}
-export const DEFAULT_PREFS: SharePrefs = { bio: true, interests: true, skills: true, achievements: true, projects: true, links: true };
+export const LIMITS = { name: 48, preferred: 24, title: 64, company: 48, label: 32, intro: 480, monogram: 3, chip: 28, chips: 12, item: 100, items: 8, rows: 8, projects: 8, desc: 220, short: 60, url: 300, links: 8, section: 28, note: 1000, email: 80, phone: 32 };
 
-export interface VaultEntry { card: CardProfile; savedAt: string; favourite: boolean; source: 'link' | 'showcase' | 'import' }
-
-export const LIMITS = {
-  name: 32, nick: 24, tagline: 64, bio: 280, chip: 24, chips: 8, achievement: 80, achievements: 5,
-  projects: 6, projName: 40, projDesc: 140, links: 6, linkLabel: 24, url: 200, signature: 22, monogram: 3
+export const SECTION_TITLES: Record<SectionId, string> = {
+  intro: 'About', experience: 'Experience', qualifications: 'Qualifications', services: 'Services', projects: 'Selected work',
+  skills: 'Skills', achievements: 'Achievements', interests: 'Interests', links: 'Links', contact: 'Contact'
+};
+export const TEMPLATE_INFO: Record<TemplateId, { name: string; blurb: string; font: Exclude<FontId, 'template'>; style: Partial<Style> }> = {
+  executive: { name: 'Executive', blurb: 'Composed serif on a deep field', font: 'serif', style: { tone: 'brand', primary: '#1F2F3F', secondary: '#7D8F9E', buttonShape: 'square', buttonFill: 'solid' } },
+  creative: { name: 'Creative', blurb: 'Oversized type, one bold shape', font: 'expressive', style: { tone: 'light', primary: '#C8402A', secondary: '#23304A', buttonShape: 'pill', buttonFill: 'solid' } },
+  technology: { name: 'Technology', blurb: 'A precise specification sheet', font: 'technical', style: { tone: 'dark', primary: '#8DB4F5', secondary: '#6B7785', buttonShape: 'rounded', buttonFill: 'outline' } },
+  entrepreneur: { name: 'Entrepreneur', blurb: 'Company first, split in two', font: 'grotesk', style: { tone: 'light', primary: '#1D5240', secondary: '#B9CFC4', buttonShape: 'rounded', buttonFill: 'solid' } },
+  minimalist: { name: 'Minimalist', blurb: 'Small type and a lot of space', font: 'sans', style: { tone: 'light', primary: '#33383D', secondary: '#9AA1A6', buttonShape: 'square', buttonFill: 'soft' } }
+};
+export const PURPOSE_INFO: Record<Purpose, { name: string; blurb: string; order: SectionId[] }> = {
+  business: { name: 'Business card', blurb: 'For clients and colleagues', order: ['intro', 'services', 'experience', 'projects', 'qualifications', 'achievements', 'skills', 'interests', 'links', 'contact'] },
+  networking: { name: 'Personal networking', blurb: 'For people you meet', order: ['intro', 'interests', 'skills', 'experience', 'projects', 'achievements', 'qualifications', 'services', 'links', 'contact'] },
+  freelance: { name: 'Freelance portfolio', blurb: 'For prospective clients', order: ['intro', 'projects', 'services', 'skills', 'achievements', 'experience', 'qualifications', 'interests', 'links', 'contact'] },
+  event: { name: 'Event profile', blurb: 'For a conference or talk', order: ['intro', 'achievements', 'projects', 'skills', 'experience', 'services', 'qualifications', 'interests', 'links', 'contact'] }
 };
 
-export const ACCENTS = ['#7CF5FF', '#B48CFF', '#FF7AC8', '#FFD27A', '#7DFFB0', '#FF8A5C', '#8FB4FF', '#F2F2F2'];
+export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join('');
+export const clean = (s: unknown, max: number) => Array.from(String(s ?? '').replace(/[<>\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, max).join('');
 
-export const clean = (s: unknown, max: number): string =>
-  String(s ?? '').replace(/[<>\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
-
-/** Only https and mailto links survive. Bare domains get https://. */
 export function safeUrl(input: unknown): string {
   let u = String(input ?? '').trim().slice(0, LIMITS.url);
   if (!u) return '';
-  if (/^mailto:[^\s@]+@[^\s@]+$/i.test(u)) return u;
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u) && !/^[a-z]+:/i.test(u)) return 'mailto:' + u;
+  if (/^mailto:[^\s@?]+@[^\s@?]+$/i.test(u)) return u;
+  if (/^[^\s@:/]+@[^\s@:/]+\.[^\s@:/]+$/.test(u)) return 'mailto:' + u;
   if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
   try {
     const p = new URL(u);
     if (p.protocol === 'http:') p.protocol = 'https:';
-    if (p.protocol !== 'https:' || !p.hostname.includes('.')) return '';
-    return p.toString();
+    return p.protocol === 'https:' && p.hostname.includes('.') && !p.username ? p.toString() : '';
   } catch { return ''; }
 }
+export const safeEmail = (s: unknown) => { const e = clean(s, LIMITS.email); return /^[^\s@,;?&]+@[^\s@,;?&]+\.[^\s@,;?&]+$/.test(e) ? e : ''; };
+export const safePhone = (s: unknown) => { const p = clean(s, LIMITS.phone).replace(/[^\d+()\-. x]/gi, ''); return p.replace(/\D/g, '').length >= 5 ? p : ''; };
+export const telHref = (p: string) => 'tel:' + p.replace(/x.*$/i, '').replace(/[^\d+]/g, '');
+export const hostOf = (u: string) => { try { return u.startsWith('mailto:') ? u.slice(7) : new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+export function hash(s: string) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+export const initials = (n: string) => { const p = clean(n, 48).split(' ').filter(Boolean); return ((Array.from(p[0] ?? '')[0] ?? '') + (p.length > 1 ? Array.from(p[p.length - 1])[0] : '')).toUpperCase(); };
+export const pick = <T extends string>(v: unknown, opts: readonly T[], d: T = opts[0]): T => (opts.includes(v as T) ? (v as T) : d);
+export const hex = (v: unknown, d: string) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).toUpperCase() : d);
+const image = (v: unknown, max: number) => { const s = String(v ?? ''); return s.length < max && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : ''; };
+const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const strs = (v: unknown, n: number, len: number) => [...new Set(arr(v).map((x) => clean(x, len)).filter(Boolean))].slice(0, n);
+const rid = (v: unknown) => clean(v, 24).replace(/[^\w-]/g, '') || newId();
 
-export function hostOf(url: string): string {
-  try { return url.startsWith('mailto:') ? url.slice(7) : new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+export function styleFor(template: TemplateId, keep: Partial<Style> = {}): Style {
+  return { template, font: 'template', layout: 'signature', orientation: 'landscape', tone: 'light', primary: '#33383D', secondary: '#9AA1A6', buttonShape: 'rounded', buttonFill: 'solid', portfolio: 'featured', motion: 'subtle', ...keep, ...TEMPLATE_INFO[template].style };
 }
-
-const uid = () => Math.random().toString(36).slice(2, 10);
-export const newId = uid;
-export const newSerial = () => String(Math.floor(Math.random() * 9000) + 100).padStart(4, '0');
-
-export function hash(s: string): string {
-  let h = 5381;
-  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
-  return (h >>> 0).toString(36);
-}
-
-export function defaultCard(partial: Partial<CardProfile> = {}): CardProfile {
-  const name = partial.displayName ?? '';
-  return normalizeCard({
-    v: 1, id: newId(), serial: newSerial(), mintedAt: new Date().toISOString(),
-    displayName: name, nickname: '', tagline: '', bio: '',
-    avatar: { type: 'monogram', value: '' }, interests: [], skills: [], achievements: [], projects: [], links: [],
-    edition: 'obsidian',
-    branding: { accent: ACCENTS[0], monogram: initials(name), emblem: 'prism', signature: name.split(' ')[0] ?? '', effect: 'full' },
-    ...partial
-  });
-}
-
-export function initials(name: string): string {
-  const parts = clean(name, LIMITS.name).split(' ').filter(Boolean);
-  if (!parts.length) return '';
-  return ((parts[0][0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
-}
-
-const list = (a: unknown, max: number, len: number): string[] =>
-  (Array.isArray(a) ? a : []).map((x) => clean(x, len)).filter(Boolean).slice(0, max);
-
-/** Validates and sanitises any untrusted card (share link, import file). Never trust input. */
-export function normalizeCard(raw: any): CardProfile {
+export function normalizeStyle(raw: any): Style {
   const r = raw && typeof raw === 'object' ? raw : {};
-  const br = r.branding && typeof r.branding === 'object' ? r.branding : {};
-  const av = r.avatar && typeof r.avatar === 'object' ? r.avatar : {};
-  const name = clean(r.displayName, LIMITS.name);
-  const avType: Avatar['type'] = av.type === 'emoji' || av.type === 'photo' ? av.type : 'monogram';
-  let avValue = clean(av.value, 8);
-  if (avType === 'photo') {
-    const v = String(av.value ?? '');
-    avValue = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 150000 ? v : '';
-  }
-  const projects: Project[] = (Array.isArray(r.projects) ? r.projects : []).slice(0, LIMITS.projects).map((p: any) => {
-    const url = safeUrl(p?.url);
-    return { id: clean(p?.id, 12) || newId(), name: clean(p?.name, LIMITS.projName), description: clean(p?.description, LIMITS.projDesc), icon: clean(p?.icon, 4) || '◆', ...(url ? { url } : {}) };
-  }).filter((p: Project) => p.name);
-  const links: Link[] = (Array.isArray(r.links) ? r.links : []).slice(0, LIMITS.links).map((l: any) => ({ label: clean(l?.label, LIMITS.linkLabel), url: safeUrl(l?.url) })).filter((l: Link) => l.url);
-  links.forEach((l) => { if (!l.label) l.label = hostOf(l.url); });
-  const ed = EDITION_IDS.includes(r.edition) ? r.edition : 'obsidian';
-  const em = EMBLEM_IDS.includes(br.emblem) ? br.emblem : 'prism';
+  const t = pick(r.template, TEMPLATES), d = styleFor(t);
+  return { template: t, font: pick(r.font, FONTS), layout: pick(r.layout, LAYOUTS), orientation: pick(r.orientation, ORIENTATIONS), tone: pick(r.tone, TONES, d.tone), primary: hex(r.primary, d.primary), secondary: hex(r.secondary, d.secondary),
+    buttonShape: pick(r.buttonShape, SHAPES, d.buttonShape), buttonFill: pick(r.buttonFill, FILLS, d.buttonFill), portfolio: pick(r.portfolio, PORTFOLIOS), motion: pick(r.motion, MOTIONS) };
+}
+function normalizeSections(raw: unknown, purpose: Purpose): Section[] {
+  const out: Section[] = [];
+  for (const s of arr(raw)) if (SECTION_IDS.includes(s?.id) && !out.some((o) => o.id === s.id)) out.push({ id: s.id, visible: s.visible !== false, title: clean(s.title, LIMITS.section) });
+  for (const id of PURPOSE_INFO[purpose].order) if (!out.some((o) => o.id === id)) out.push({ id, visible: true, title: '' });
+  return out;
+}
+
+/** Validates and sanitises any untrusted card: links, backups and stored data all pass through here. */
+export function normalizeCard(raw: any): Card {
+  const r = raw && typeof raw === 'object' ? raw : {}, c = r.contact && typeof r.contact === 'object' ? r.contact : {}, pc = r.publicContact && typeof r.publicContact === 'object' ? r.publicContact : {};
+  const purpose = pick(r.purpose, PURPOSES);
+  const website = safeUrl(c.website);
   return {
-    v: 1,
-    id: clean(r.id, 24) || newId(),
-    serial: clean(r.serial, 6).replace(/\D/g, '').padStart(4, '0').slice(0, 6) || newSerial(),
-    mintedAt: isNaN(Date.parse(r.mintedAt)) ? new Date().toISOString() : new Date(r.mintedAt).toISOString(),
-    displayName: name,
-    nickname: clean(r.nickname, LIMITS.nick),
-    tagline: clean(r.tagline, LIMITS.tagline),
-    bio: clean(r.bio, LIMITS.bio),
-    avatar: { type: avType, value: avValue },
-    interests: list(r.interests, LIMITS.chips, LIMITS.chip),
-    skills: list(r.skills, LIMITS.chips, LIMITS.chip),
-    achievements: list(r.achievements, LIMITS.achievements, LIMITS.achievement),
-    projects, links,
-    edition: ed,
-    branding: {
-      accent: /^#[0-9a-f]{6}$/i.test(br.accent) ? br.accent : ACCENTS[0],
-      monogram: clean(br.monogram, LIMITS.monogram).toUpperCase(),
-      emblem: em,
-      signature: clean(br.signature, LIMITS.signature),
-      effect: br.effect === 'none' || br.effect === 'subtle' ? br.effect : 'full'
-    }
+    v: 2, id: rid(r.id), shareId: rid(r.shareId), label: clean(r.label, LIMITS.label) || PURPOSE_INFO[purpose].name, purpose,
+    updatedAt: isNaN(Date.parse(r.updatedAt)) ? new Date().toISOString() : new Date(r.updatedAt).toISOString(),
+    name: clean(r.name, LIMITS.name), preferredName: clean(r.preferredName, LIMITS.preferred), title: clean(r.title, LIMITS.title), company: clean(r.company, LIMITS.company),
+    monogram: clean(r.monogram, LIMITS.monogram), photo: image(r.photo, 400000), logo: image(r.logo, 250000),
+    contact: { email: safeEmail(c.email), phone: safePhone(c.phone), website: website.startsWith('https:') ? website : '', location: clean(c.location, LIMITS.short) },
+    publicContact: { email: pc.email === true, phone: pc.phone === true, website: pc.website === true, location: pc.location === true },
+    intro: clean(r.intro, LIMITS.intro),
+    experience: arr(r.experience).slice(0, LIMITS.rows).map((x) => ({ id: rid(x?.id), role: clean(x?.role, LIMITS.short), company: clean(x?.company, LIMITS.short), period: clean(x?.period, 32), description: clean(x?.description, LIMITS.desc) })).filter((x) => x.role || x.company),
+    qualifications: arr(r.qualifications).slice(0, LIMITS.rows).map((x) => ({ id: rid(x?.id), name: clean(x?.name, LIMITS.short), issuer: clean(x?.issuer, LIMITS.short), year: clean(x?.year, 16) })).filter((x) => x.name),
+    services: arr(r.services).slice(0, LIMITS.rows).map((x) => ({ id: rid(x?.id), name: clean(x?.name, LIMITS.short), description: clean(x?.description, LIMITS.desc) })).filter((x) => x.name),
+    projects: arr(r.projects).slice(0, LIMITS.projects).map((x) => ({ id: rid(x?.id), name: clean(x?.name, LIMITS.short), description: clean(x?.description, LIMITS.desc), url: safeUrl(x?.url), image: image(x?.image, 400000) })).filter((x) => x.name),
+    skills: strs(r.skills, LIMITS.chips, LIMITS.chip), achievements: strs(r.achievements, LIMITS.items, LIMITS.item), interests: strs(r.interests, LIMITS.chips, LIMITS.chip),
+    links: arr(r.links).slice(0, LIMITS.links).map((l) => ({ label: clean(l?.label, LIMITS.chip), url: safeUrl(l?.url) })).filter((l) => l.url).map((l) => ({ ...l, label: l.label || hostOf(l.url) })),
+    sections: normalizeSections(r.sections, purpose), style: normalizeStyle(r.style),
+    reviewed: arr(r.reviewed).map((x) => clean(x, 24)).slice(0, 30)
   };
+}
+export const blankCard = (p: Partial<Card> = {}): Card => normalizeCard({ style: styleFor('executive'), ...p });
+
+export const hasContent = (c: Card, id: SectionId): boolean => {
+  if (id === 'intro') return !!c.intro;
+  if (id === 'contact') return CONTACT_KEYS.some((k) => c.publicContact[k] && c.contact[k]);
+  return c[id].length > 0;
+};
+export const sectionTitle = (c: Card, id: SectionId) => c.sections.find((s) => s.id === id)?.title || SECTION_TITLES[id];
+
+/** Exactly what other people can see. Hidden sections and private contact details are removed, not just concealed. */
+export function publicView(c: Card): Card {
+  const on = (id: SectionId) => c.sections.some((s) => s.id === id && s.visible);
+  const contact = Object.fromEntries(CONTACT_KEYS.map((k) => [k, on('contact') && c.publicContact[k] ? c.contact[k] : ''])) as Card['contact'];
+  return { ...c, contact, intro: on('intro') ? c.intro : '', experience: on('experience') ? c.experience : [], qualifications: on('qualifications') ? c.qualifications : [], services: on('services') ? c.services : [], projects: on('projects') ? c.projects : [],
+    skills: on('skills') ? c.skills : [], achievements: on('achievements') ? c.achievements : [], interests: on('interests') ? c.interests : [], links: on('links') ? c.links : [],
+    sections: c.sections.filter((s) => s.visible), label: '', reviewed: [] };
+}
+/** Keys that would be shared right now, used by the consent review. */
+export function publicKeys(c: Card): string[] {
+  const v = publicView(c);
+  return [...v.sections.filter((s) => s.id !== 'contact' && hasContent(v, s.id)).map((s) => s.id as string), ...CONTACT_KEYS.filter((k) => v.contact[k]).map((k) => 'contact.' + k)];
 }

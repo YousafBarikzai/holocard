@@ -1,59 +1,50 @@
-import { CardProfile, VaultEntry, defaultCard } from './models';
+import { Card, normalizeCard, PURPOSE_INFO, Purpose, Style, styleFor, TemplateId } from './models';
 
-const mk = (id: string, p: Partial<CardProfile>): CardProfile => ({ ...defaultCard(p), id, mintedAt: '2026-11-02T10:00:00.000Z' });
-
-export const SAMPLE_ME: CardProfile = mk('demo_aria', {
-  displayName: 'Aria Voss', nickname: 'Vector', tagline: 'Creative technologist building tools that feel alive', serial: '0427',
-  bio: 'I design and build small, delightful web tools. Mostly TypeScript, shaders and way too many side projects. Currently exploring on-device AI.',
-  avatar: { type: 'monogram', value: '' }, edition: 'obsidian',
-  interests: ['Generative art', 'On-device AI', 'Synths', 'Climbing'],
-  skills: ['TypeScript', 'React', 'GLSL', 'Rust', 'Design systems'],
-  achievements: ['Winner, Hack the Climate 2025', '2.4k GitHub stars on Lumen', 'Spoke at WebDevConf Berlin'],
-  projects: [
-    { id: 'p1', name: 'Lumen', description: 'A tiny browser shader playground with live-coded visuals and shareable links.', icon: '✦', url: 'https://example.com/lumen' },
-    { id: 'p2', name: 'Parcel', description: 'Offline-first budgeting PWA. No accounts, no tracking, just numbers.', icon: '▣', url: 'https://example.com/parcel' },
-    { id: 'p3', name: 'Atlas CLI', description: 'Open-source command line tool that maps a codebase into a navigable graph.', icon: '⌘', url: 'https://example.com/atlas' },
-    { id: 'p4', name: 'Echo Notes', description: 'Voice notes that transcribe and tag themselves, entirely on device.', icon: '◉', url: 'https://example.com/echo' }
-  ],
-  links: [{ label: 'Portfolio', url: 'https://example.com/aria' }, { label: 'GitHub', url: 'https://example.com/aria/github' }, { label: 'Email', url: 'mailto:aria@example.com' }],
-  branding: { accent: '#7CF5FF', monogram: 'AV', emblem: 'prism', signature: 'Aria Voss', effect: 'full' }
-});
-
-export const SAMPLE_INCOMING: CardProfile = mk('demo_theo', {
-  displayName: 'Theo Lindqvist', nickname: 'Static', tagline: 'Hardware hacker & radio nerd', serial: '1180',
-  bio: 'Soldering irons, microcontrollers and open radio. I build weird devices for fun and occasionally for money.',
-  edition: 'chrome', interests: ['Radio', 'Retro computing', 'Cycling'], skills: ['C++', 'KiCad', 'Embedded', 'Python'],
-  achievements: ['Built a pocket SDR from scrap'],
-  projects: [{ id: 'p1', name: 'PocketSDR', description: 'A coin-sized software defined radio for hikers.', icon: '◈', url: 'https://example.com/pocketsdr' }],
-  links: [{ label: 'Workshop', url: 'https://example.com/theo' }],
-  branding: { accent: '#8FB4FF', monogram: 'TL', emblem: 'bolt', signature: 'Theo', effect: 'full' }
-});
-
-const others: CardProfile[] = [
-  mk('demo_mira', {
-    displayName: 'Mira Okonkwo', nickname: 'Prism', tagline: 'Product designer · motion obsessive', serial: '0912', edition: 'aurora',
-    bio: 'I turn messy ideas into calm, tactile interfaces. Big believer in tiny animations.', interests: ['Motion', 'Typography', 'Ceramics'],
-    skills: ['Figma', 'Prototyping', 'Branding', 'UX research'], achievements: ['Design lead on two award-winning apps'],
-    projects: [{ id: 'p1', name: 'Kiln', description: 'A pottery tracker that feels like clay.', icon: '❋', url: 'https://example.com/kiln' }],
-    links: [{ label: 'Work', url: 'https://example.com/mira' }],
-    branding: { accent: '#B48CFF', monogram: 'MO', emblem: 'lotus', signature: 'Mira', effect: 'full' }
+/** Fictional people and companies. Contact details use reserved example domains and numbers. */
+const mk = (template: TemplateId, purpose: Purpose, role: string, style: Partial<Style>, c: Partial<Card>): { role: string; card: Card } => {
+  const all = { email: true, phone: true, website: true, location: true };
+  return { role, card: normalizeCard({ id: 'demo_' + template, shareId: 'demo_' + template, updatedAt: '2026-11-02T09:00:00Z', purpose, label: role, publicContact: all, sections: PURPOSE_INFO[purpose].order.map((id) => ({ id, visible: true, title: '' })), ...c, style: { ...styleFor(template), ...style } }) };
+};
+export const SAMPLES = [
+  mk('executive', 'business', 'Consultant', {}, {
+    name: 'Eleanor Whitcombe', title: 'Strategy consultant, public infrastructure', company: 'Whitcombe Advisory', monogram: 'EW',
+    contact: { email: 'eleanor@example.com', phone: '+44 20 7946 0112', website: 'https://example.com/whitcombe', location: 'Edinburgh' },
+    intro: 'I advise transport authorities and utilities on decisions that take decades to pay back. Most of my work happens before procurement, when the difficult questions are still cheap to ask.',
+    services: [{ id: 'a', name: 'Investment case review', description: 'An independent read of the business case, with the weak assumptions marked and priced.' }, { id: 'b', name: 'Board advisory', description: 'A standing counsel for non-executive directors on capital programmes.' }, { id: 'c', name: 'Programme recovery', description: 'Ninety-day engagements for projects that have drifted from their original purpose.' }],
+    experience: [{ id: 'a', role: 'Founder', company: 'Whitcombe Advisory', period: '2017 – Present', description: 'Independent practice working with five to six clients a year.' }, { id: 'b', role: 'Partner, infrastructure', company: 'Harrow Lane Partners', period: '2008 – 2017', description: 'Led the regulated utilities practice across the UK and Ireland.' }],
+    qualifications: [{ id: 'a', name: 'MBA', issuer: 'Example Business School', year: '2007' }, { id: 'b', name: 'BEng Civil Engineering', issuer: 'Example University', year: '2001' }],
+    achievements: ['Reviewed 41 capital programmes since 2017', 'Contributor to a national guide on infrastructure appraisal'], links: [{ label: 'Published papers', url: 'https://example.com/papers' }]
   }),
-  mk('demo_sofia', {
-    displayName: 'Sofia Marchetti', nickname: 'Gilded', tagline: 'Founder · fintech for freelancers', serial: '0033', edition: 'gold',
-    bio: 'Second-time founder helping independents get paid on time. Coffee-fuelled, spreadsheet-proof.', interests: ['Startups', 'Espresso', 'Sailing'],
-    skills: ['Strategy', 'Fundraising', 'Product', 'Sales'], achievements: ['Raised seed round in 6 weeks', 'Forbes 30u30 shortlist'],
-    projects: [{ id: 'p1', name: 'Settle', description: 'Invoicing that chases payments politely.', icon: '◆', url: 'https://example.com/settle' }],
-    links: [{ label: 'Company', url: 'https://example.com/settle' }],
-    branding: { accent: '#FFD27A', monogram: 'SM', emblem: 'crest', signature: 'Sofia Marchetti', effect: 'full' }
+  mk('technology', 'freelance', 'Software developer', {}, {
+    name: 'Tomasz Ruda', title: 'Backend engineer, payments', company: 'Independent', monogram: 'tr',
+    contact: { email: 'tomasz@example.com', phone: '', website: 'https://example.com/ruda', location: 'Leeds' },
+    intro: 'I build ledgers, reconciliation and the unglamorous parts of moving money. Twelve years in, I still think the best system is the one your on-call engineer can explain at 3am.',
+    projects: [{ id: 'a', name: 'Tally', description: 'Open-source double-entry ledger with a readable audit trail.', url: 'https://example.com/tally', image: '' }, { id: 'b', name: 'Settle', description: 'Reconciles bank files against internal records and explains each mismatch.', url: 'https://example.com/settle', image: '' }, { id: 'c', name: 'Quiet Hours', description: 'Alert routing that learns which pages can wait until morning.', url: 'https://example.com/quiet', image: '' }],
+    skills: ['Go', 'PostgreSQL', 'Event sourcing', 'TypeScript', 'Terraform', 'Observability'],
+    experience: [{ id: 'a', role: 'Independent engineer', company: '', period: '2021 – Present', description: 'Ledger and settlement systems for three fintech companies.' }, { id: 'b', role: 'Staff engineer', company: 'Copperline', period: '2016 – 2021', description: 'Took the core ledger from one market to nine.' }],
+    links: [{ label: 'Code', url: 'https://example.com/code' }, { label: 'Writing', url: 'https://example.com/notes' }]
   }),
-  mk('demo_dev', {
-    displayName: 'Dev Patel', nickname: 'Gradient', tagline: 'ML engineer · makes models small', serial: '2048', edition: 'obsidian',
-    bio: 'Shrinking neural networks until they fit in your pocket. Tinkerer, teacher, tea drinker.', interests: ['TinyML', 'Teaching', 'Chess'],
-    skills: ['PyTorch', 'ONNX', 'Python', 'WebGPU'], achievements: ['Open-sourced a 4MB speech model'],
-    projects: [{ id: 'p1', name: 'Pico-ASR', description: 'Speech recognition in four megabytes.', icon: '✺', url: 'https://example.com/picoasr' }],
-    links: [{ label: 'Blog', url: 'https://example.com/dev' }],
-    branding: { accent: '#7DFFB0', monogram: 'DP', emblem: 'node', signature: 'Dev', effect: 'full' }
+  mk('entrepreneur', 'business', 'Business owner', {}, {
+    name: 'Adaeze Nwosu', title: 'Founder and managing director', company: 'Fernhill Joinery', monogram: 'F',
+    contact: { email: 'adaeze@example.com', phone: '+44 117 496 0148', website: 'https://example.com/fernhill', location: 'Bristol' },
+    intro: 'Fernhill makes staircases, kitchens and shopfronts in English oak and ash. We are fourteen people in one workshop, and the person who draws your job is the person who fits it.',
+    services: [{ id: 'a', name: 'Staircases', description: 'Designed, made and installed in eight to twelve weeks.' }, { id: 'b', name: 'Fitted kitchens', description: 'Solid timber cabinetry with a twenty-year guarantee.' }, { id: 'c', name: 'Shopfronts', description: 'Traditional and contemporary, including listed buildings.' }],
+    projects: [{ id: 'a', name: 'Corn Street bakery', description: 'A listed Victorian shopfront rebuilt from two photographs.', url: 'https://example.com/corn-street', image: '' }, { id: 'b', name: 'Dundry farmhouse', description: 'Oak stair and gallery over three floors.', url: 'https://example.com/dundry', image: '' }],
+    achievements: ['Regional small business of the year finalist', 'Eleven apprentices trained since 2014'], links: [{ label: 'Workshop visits', url: 'https://example.com/visit' }]
+  }),
+  mk('creative', 'freelance', 'Designer', { orientation: 'portrait' }, {
+    name: 'Inès Carvalho', title: 'Identity and type designer', company: 'Studio Carvalho', monogram: 'IC',
+    contact: { email: 'ines@example.com', phone: '', website: 'https://example.com/carvalho', location: 'Lisbon' },
+    intro: 'I draw letters for a living and build identities around them. Museums, publishers and one very patient ice-cream maker.',
+    projects: [{ id: 'a', name: 'Museu do Rio', description: 'Identity and a signage typeface that bends with the building.', url: 'https://example.com/museu', image: '' }, { id: 'b', name: 'Salt & Ink', description: 'Covers for a twelve-book poetry series.', url: 'https://example.com/salt', image: '' }, { id: 'c', name: 'Gelato Nove', description: 'Nine flavours, nine alphabets.', url: 'https://example.com/nove', image: '' }],
+    services: [{ id: 'a', name: 'Brand identity', description: 'From first sketch to a system your team can use.' }, { id: 'b', name: 'Custom typefaces', description: 'A voice nobody else can license.' }],
+    skills: ['Type design', 'Identity', 'Lettering', 'Art direction', 'Signage'], links: [{ label: 'Type specimens', url: 'https://example.com/type' }]
+  }),
+  mk('minimalist', 'freelance', 'Freelancer', {}, {
+    name: 'Mei-Lin Zhou', title: 'Translator, Mandarin and English', company: '', monogram: '周',
+    contact: { email: 'meilin@example.com', phone: '', website: 'https://example.com/zhou', location: 'Manchester' },
+    intro: 'Legal and literary translation. I take on two long projects at a time and answer email before ten.',
+    services: [{ id: 'a', name: 'Contracts and filings', description: 'Certified translation, usually within five working days.' }, { id: 'b', name: 'Literary translation', description: 'Fiction and essays, with samples on request.' }],
+    qualifications: [{ id: 'a', name: 'Diploma in Translation', issuer: 'Example Institute', year: '2015' }], interests: ['Contemporary fiction', 'Letterpress', 'Hill walking'], links: [{ label: 'Published translations', url: 'https://example.com/translations' }]
   })
 ];
-
-export const SAMPLE_VAULT: VaultEntry[] = others.map((card, i) => ({ card, savedAt: new Date(Date.UTC(2026, 11, 20 - i, 18)).toISOString(), favourite: i === 0, source: 'showcase' as const }));

@@ -1,61 +1,31 @@
-import { ReactNode, useEffect } from 'react';
-import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { useMe, useReduceMotion } from './data/store';
-import { useUI } from './data/ui-store';
-import { TabBar, ToastHost } from './ui/ui';
-import { MintReveal } from './reveal/MintReveal';
-import { UnlockSequence } from './reveal/UnlockSequence';
-import { MintFlow } from './features/MintFlow';
-import { CardScreen } from './features/CardScreen';
+import { useEffect } from 'react';
+import { HashRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { useIdentities, useReduceMotion } from './data/store';
+import { Home } from './features/Home';
+import { Start, Welcome } from './features/Start';
 import { Studio } from './features/Studio';
-import { Vault } from './features/Vault';
-import { Profile } from './features/Profile';
-import { Received } from './features/Received';
+import { Contacts, MyProfile, Plans, Received, Settings } from './features/Pages';
 import { Showcase } from './features/Showcase';
-import { Portfolio } from './features/Portfolio';
+import { Icon, ToastHost } from './ui/ui';
 
-const Guard = ({ children }: { children: ReactNode }) => (useMe((s) => s.card) ? <>{children}</> : <Navigate to="/mint" replace />);
-
-function MyPortfolio() {
-  const nav = useNavigate(); const card = useMe((s) => s.card);
-  if (!card) return <Navigate to="/mint" replace />;
-  return <><CardScreen /><Portfolio card={card} onClose={() => nav(-1)} /></>;
-}
-
-function Overlays() {
-  const reveal = useUI((s) => s.reveal), unlock = useUI((s) => s.unlock), closeReveal = useUI((s) => s.closeReveal), closeUnlock = useUI((s) => s.closeUnlock);
-  return (
-    <>
-      {reveal && <MintReveal card={reveal.card} cta={reveal.onDone ? 'Enter' : 'Done'} onDone={() => { const cb = reveal.onDone; closeReveal(); cb?.(); }} />}
-      {unlock && <UnlockSequence origin={unlock.origin} onUnlocked={unlock.onUnlocked} onDone={closeUnlock} />}
-      <ToastHost />
-    </>
-  );
-}
-
+const TABS = [['/', 'Card', 'card'], ['/studio', 'Studio', 'edit'], ['/contacts', 'Contacts', 'people'], ['/settings', 'Settings', 'settings']] as const;
 function Shell() {
-  const card = useMe((s) => s.card);
   const { pathname } = useLocation();
+  return <div className="app"><main className="main" key={pathname}><Outlet /></main><nav className="tabs" aria-label="Main"><span className="wordmark">HoloCard</span>{TABS.map(([to, l, ic]) => <NavLink key={to} to={to} end><Icon n={ic} size={23} />{l}</NavLink>)}</nav></div>;
+}
+const NeedsCard = () => (useIdentities((s) => s.cards.length) ? <Outlet /> : <Navigate to="/" replace />);
+/** Someone who only received cards still gets the full app around their contacts. */
+const Front = () => (useIdentities((s) => s.cards.length) ? <Shell /> : <div className="app"><Welcome /></div>);
+
+export default function App() {
   const reduce = useReduceMotion();
   useEffect(() => { document.documentElement.dataset.reduce = String(reduce); }, [reduce]);
-  const tabs = !!card && ['/', '/studio', '/vault', '/me'].includes(pathname);
-  return (
-    <div className="fixed inset-0 overflow-hidden">
-      <Routes>
-        <Route path="/" element={<Guard><CardScreen /></Guard>} />
-        <Route path="/mint" element={<MintFlow />} />
-        <Route path="/studio" element={<Guard><Studio /></Guard>} />
-        <Route path="/vault" element={<Guard><Vault /></Guard>} />
-        <Route path="/me" element={<Guard><Profile /></Guard>} />
-        <Route path="/portfolio" element={<MyPortfolio />} />
-        <Route path="/c/:payload" element={<Received />} />
-        <Route path="/showcase" element={<Showcase />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-      {tabs && <TabBar />}
-      <Overlays />
-    </div>
-  );
+  return <HashRouter><Routes>
+    <Route element={<Front />}><Route path="/" element={<Home />} /></Route>
+    <Route element={<Shell />}><Route path="/contacts" element={<Contacts />} /><Route path="/settings" element={<Settings />} /><Route element={<NeedsCard />}><Route path="/studio" element={<Studio />} /></Route></Route>
+    <Route element={<NeedsCard />}><Route path="/profile" element={<div className="app"><MyProfile /></div>} /></Route>
+    <Route path="/start" element={<div className="app"><Start /></div>} /><Route path="/c/:payload" element={<div className="app"><Received /></div>} /><Route path="/showcase" element={<Showcase />} /><Route path="/plans" element={<div className="app"><Plans /></div>} />
+    {[['/mint', '/start'], ['/vault', '/contacts'], ['/me', '/settings'], ['/portfolio', '/profile']].map(([a, b]) => <Route key={a} path={a} element={<Navigate to={b} replace />} />)}
+    <Route path="*" element={<Navigate to="/" replace />} />
+  </Routes><ToastHost /></HashRouter>;
 }
-
-export default function App() { return <HashRouter><Shell /></HashRouter>; }
