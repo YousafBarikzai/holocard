@@ -29,6 +29,18 @@ jobs:
         env:
           # Serve from https://<user>.github.io/<repo>/ whatever the repo is called
           HC_BASE: /${{ github.event.repository.name }}/
+      # The deploy job needs this one, so any failure below leaves the live site unchanged
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          HC_BASE: /${{ github.event.repository.name }}/
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-failures
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

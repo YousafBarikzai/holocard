@@ -22,6 +22,8 @@ npm install
 npm run dev
 npm test
 npm run build
+npx playwright install chromium   # once
+npm run test:e2e                  # tests the build in dist
 ```
 
-Pushing to `main` tests, builds and deploys to GitHub Pages.
+Pushing to `main` runs the unit tests, builds, and runs the browser tests against that build. GitHub Pages is only updated if all of them pass. To check a deployed site, run `E2E_BASE_URL=https://<user>.github.io/holocard/ npm run test:e2e`.
