@@ -3,7 +3,8 @@ import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import { deflateSync, strToU8 } from 'fflate';
 import v1 from '../__fixtures__/v1.json';
-import { blankCard, normalizeCard, publicKeys, publicView, safeUrl } from '../models';
+import { contactsCsv, followUpIcs } from '../exports';
+import { blankCard, normalizeCard, normalizeContact, publicKeys, publicView, safeUrl } from '../models';
 import { decodeCard, encodeCard, encodeForQr, pack, payloadFromText, qrUrl, QR_BUDGET, shareUrl } from '../codec';
 import { toVCard } from '../vcard';
 import { SAMPLES } from '../samples';
@@ -47,6 +48,27 @@ describe('sharing', () => {
   it('v2 format is frozen', () => expect(decodeCard(FROZEN)?.name).toBe('Eleanor Whitcombe'));
 });
 const FROZEN = '2.dVZdb9pAEPwrJ7_2gmwgAd6atKCiplVUqcqDharDXrCFsa93NoR_39m7w7FUIhDg9a73Y2bnSKNlRaqG32tRtmhoS7D2nMh6Vkmhu21VZnj0zmAJDPrpDDv3gT0y_tHLV3zkdGz-0BtlHfcSyfFivpjcx7FMY-lfYxklq_FqsoL37Ot8tVjCy9_bsNdEJnIKy4O8lzM5lwtYI_JFfx4sOcI_TRlqMVtMH0ScJGOYbqkBJtV3ugRc287si2gjo7VQ3AEGBQJaDZkQqgM7TdkyyDx_tFH5K0w6p6zkhQacjE-rDsQ2rBEsjdDqIrYqO4zEj8a2DMLx4ngkCqU1IWxLQIiYHhlmybBL4EgevLzc7coM0xd_O4JccB5eJvysKgFpUpqzKHsYRTJNo6AEHyEyjpOZo3_YFpjW8EcdOdNNGywjqNkT3W3CzhGwEbZ861mv3H6MMLA0elGmhdLI_1nxTRnTnMWzqkkEL-uqiOeuCi4H189QRm7W0L6rwLnhhPuSAsPZ7_d3B8PaUIVvFIEq0ggyzFh6jMVTWGyIdtE0lc86c_U-QQjFl_IEdb9KInodxL6LuQ9LQoZ1fQIGfjEVGGLoVNIZPo81en8fI5bW6TTXehUYFwFgeaBsP5M6ADbbHbVH9ciinLvGtEHD3BcX2_DR4CjpIXwE9kEZM4BtqXIbXjf1Xb9ioI0_IRxDM6WvAsSn85FswO16jYKzBh3z43-i2vZyl4O2VO-DDlmXAvEs7oHoheI8ptwxXgNFwqJgppyuM7qx5OHx7-iXmxgCpsmNssAwVtnAChxmLf4odHzQMcVFfybuuzKHnvHQh4QTWCicBlZV3J5D7IXlyhZIqBVUnMl3SwzCzc1m8w8';
+
+describe('case studies and exports', () => {
+  it('a profile with every case study filled in still opens, even in a script that compresses badly', () => {
+    let seed = 7; const cjk = (n: number) => Array.from({ length: n }, () => String.fromCharCode(0x4e00 + ((seed = (seed * 1103515245 + 12345) % 2147483648) % 3000))).join('');
+    const c = blankCard({ name: 'A', projects: Array.from({ length: 8 }, (_, i) => ({ name: 'P' + i, description: cjk(220), challenge: cjk(400), approach: cjk(400), outcome: cjk(400) })) as any });
+    expect(decodeCard(encodeCard(c))?.projects[7].outcome).toBe(c.projects[7].outcome);
+    const q = qrUrl(c, BASE); expect(q.url.length).toBeLessThanOrEqual(QR_BUDGET); expect(q.brief).toBe(true);
+  });
+  it('keeps project images out of links', () => {
+    const img = 'data:image/jpeg;base64,' + 'A'.repeat(400), c = blankCard({ name: 'A', backdropImage: img, projects: [{ name: 'P', image: img, gallery: [img] }] as any });
+    expect(JSON.stringify(pack(c))).not.toContain('base64');
+  });
+  it('neutralises spreadsheet formulas but keeps phone numbers', () => {
+    const csv = contactsCsv([normalizeContact({ id: 'x', card: { name: '=HYPERLINK("x")', contact: { phone: '+44 20 7946 0000' }, publicContact: { phone: true } }, notes: [{ text: '@cmd', at: '2026-01-01' }] })]);
+    expect(csv).toContain(`"'=HYPERLINK(""x"")"`); expect(csv).toContain('"+44 20 7946 0000"');
+  });
+  it('writes a valid all-day calendar entry', () => {
+    const v = followUpIcs('Ann, B', 'Call; soon', '2026-12-31', 'u1', new Date('2026-01-01T00:00:00Z'));
+    expect(v).toContain('DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101'); expect(v).toContain('SUMMARY:Follow up with Ann\\, B'); expect(v).toContain('DTSTAMP:20260101T000000Z');
+  });
+});
 
 describe('vCard', () => {
   it('escapes, folds and uses CRLF', () => {

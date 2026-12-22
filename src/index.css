@@ -91,3 +91,8 @@ html[data-reduce=true] :is(.fade,dialog.sheet){animation:none!important}
   .show-grid{grid-template-columns:1fr 1fr;align-items:center}.show-grid>:nth-child(4){grid-row:span 2}
   .home{display:grid;place-content:center;min-height:100%}
 }
+.badge{position:absolute;top:-5px;right:-11px;min-width:17px;height:17px;border-radius:9px;background:var(--warn);color:#fff;font:600 11px/17px 'Instrument Sans',sans-serif;text-align:center;padding:0 3px;box-sizing:border-box}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+details>summary{-webkit-tap-highlight-color:transparent}
+.due-box{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px}
+.due-row{display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 16px;border-top:1px solid var(--line)}.due-row:first-child{border-top:0}

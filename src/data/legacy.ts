@@ -19,7 +19,7 @@ export function fromV1(o: any, prefs?: any): Card {
 }
 export const contactFromV1 = (e: any): Contact => {
   const card = fromV1(e?.card);
-  return { id: 'r_' + card.shareId, card, savedAt: isNaN(Date.parse(e?.savedAt)) ? new Date().toISOString() : e.savedAt, favourite: !!e?.favourite, categories: [], notes: [], source: 'link' };
+  return { id: 'r_' + card.shareId, card, savedAt: isNaN(Date.parse(e?.savedAt)) ? new Date().toISOString() : e.savedAt, favourite: !!e?.favourite, categories: [], tags: [], notes: [], followUps: [], history: [], source: 'link' };
 };
 export function decodeV1(bytes: Uint8Array): Card | null {
   const o = JSON.parse(LZString.decompressFromUint8Array(bytes) || 'null');

@@ -1,11 +1,14 @@
 export const TEMPLATES = ['executive', 'creative', 'technology', 'entrepreneur', 'minimalist'] as const;
 export const FONTS = ['template', 'serif', 'sans', 'expressive', 'technical', 'grotesk'] as const;
 export const LAYOUTS = ['signature', 'centred', 'photo'] as const;
-export const ORIENTATIONS = ['landscape', 'portrait'] as const;
+export const ORIENTATIONS = ['landscape', 'portrait', 'square'] as const;
+export const FINISHES = ['satin', 'matte', 'gloss', 'linen'] as const;
+export const BACKDROPS = ['plain', 'rules', 'grid', 'margin'] as const;
+export const CORNERS = ['soft', 'sharp', 'round'] as const;
 export const TONES = ['light', 'dark', 'brand'] as const;
 export const SHAPES = ['rounded', 'pill', 'square'] as const;
 export const FILLS = ['solid', 'outline', 'soft'] as const;
-export const PORTFOLIOS = ['featured', 'grid', 'list'] as const;
+export const PORTFOLIOS = ['featured', 'grid', 'list', 'timeline'] as const;
 export const MOTIONS = ['subtle', 'still', 'fluid'] as const;
 export const PURPOSES = ['business', 'networking', 'freelance', 'event'] as const;
 export const SECTION_IDS = ['intro', 'experience', 'qualifications', 'services', 'projects', 'skills', 'achievements', 'interests', 'links', 'contact'] as const;
@@ -22,12 +25,14 @@ export interface Style {
   template: TemplateId; font: FontId; layout: (typeof LAYOUTS)[number]; orientation: (typeof ORIENTATIONS)[number];
   tone: (typeof TONES)[number]; primary: string; secondary: string;
   buttonShape: (typeof SHAPES)[number]; buttonFill: (typeof FILLS)[number]; portfolio: (typeof PORTFOLIOS)[number]; motion: Motion;
+  finish: (typeof FINISHES)[number]; backdrop: (typeof BACKDROPS)[number]; corner: (typeof CORNERS)[number];
 }
 export interface Section { id: SectionId; visible: boolean; title: string }
 export interface Experience { id: string; role: string; company: string; period: string; description: string }
 export interface Qualification { id: string; name: string; issuer: string; year: string }
 export interface Service { id: string; name: string; description: string }
-export interface Project { id: string; name: string; description: string; url: string; image: string }
+/** Images and galleries stay on the owner's device: they are far too large to travel in a link. */
+export interface Project { id: string; name: string; description: string; url: string; image: string; role: string; year: string; challenge: string; approach: string; outcome: string; gallery: string[] }
 export interface Link { label: string; url: string }
 
 export interface Card {
@@ -37,7 +42,7 @@ export interface Card {
   shareId: string;
   label: string; purpose: Purpose; updatedAt: string;
   name: string; preferredName: string; title: string; company: string;
-  monogram: string; photo: string; logo: string;
+  monogram: string; photo: string; logo: string; tagline: string; backdropImage: string;
   contact: Record<ContactKey, string>;
   publicContact: Record<ContactKey, boolean>;
   intro: string; experience: Experience[]; qualifications: Qualification[]; services: Service[]; projects: Project[];
@@ -48,9 +53,12 @@ export interface Card {
   reviewed: string[];
 }
 export interface Note { id: string; text: string; at: string }
-export interface Contact { id: string; card: Card; savedAt: string; favourite: boolean; categories: string[]; notes: Note[]; source: 'link' | 'manual' | 'import' }
+export interface FollowUp { id: string; text: string; due: string; done: string }
+export interface Event { at: string; text: string }
+export interface Contact { id: string; card: Card; savedAt: string; favourite: boolean; categories: string[]; tags: string[]; notes: Note[]; followUps: FollowUp[]; history: Event[]; source: 'link' | 'manual' | 'import' }
+export interface Brand { id: string; name: string; logo: string; photo: string; monogram: string; tagline: string; primary: string; secondary: string; font: FontId; tone: (typeof TONES)[number]; template: TemplateId }
 
-export const LIMITS = { name: 48, preferred: 24, title: 64, company: 48, label: 32, intro: 480, monogram: 3, chip: 28, chips: 12, item: 100, items: 8, rows: 8, projects: 8, desc: 220, short: 60, url: 300, links: 8, section: 28, note: 1000, email: 80, phone: 32 };
+export const LIMITS = { name: 48, preferred: 24, title: 64, company: 48, label: 32, intro: 480, monogram: 3, chip: 28, chips: 12, item: 100, items: 8, rows: 8, projects: 8, desc: 220, short: 60, url: 300, links: 8, section: 28, note: 1000, email: 80, phone: 32, tagline: 90, caseText: 400, gallery: 4, tag: 24, tags: 12 };
 
 export const SECTION_TITLES: Record<SectionId, string> = {
   intro: 'About', experience: 'Experience', qualifications: 'Qualifications', services: 'Services', projects: 'Selected work',
@@ -99,13 +107,14 @@ const strs = (v: unknown, n: number, len: number) => [...new Set(arr(v).map((x) 
 const rid = (v: unknown) => clean(v, 24).replace(/[^\w-]/g, '') || newId();
 
 export function styleFor(template: TemplateId, keep: Partial<Style> = {}): Style {
-  return { template, font: 'template', layout: 'signature', orientation: 'landscape', tone: 'light', primary: '#33383D', secondary: '#9AA1A6', buttonShape: 'rounded', buttonFill: 'solid', portfolio: 'featured', motion: 'subtle', ...keep, ...TEMPLATE_INFO[template].style };
+  return { template, font: 'template', layout: 'signature', orientation: 'landscape', tone: 'light', primary: '#33383D', secondary: '#9AA1A6', buttonShape: 'rounded', buttonFill: 'solid', portfolio: 'featured', motion: 'subtle', finish: 'satin', backdrop: 'plain', corner: 'soft', ...keep, ...TEMPLATE_INFO[template].style };
 }
 export function normalizeStyle(raw: any): Style {
   const r = raw && typeof raw === 'object' ? raw : {};
   const t = pick(r.template, TEMPLATES), d = styleFor(t);
   return { template: t, font: pick(r.font, FONTS), layout: pick(r.layout, LAYOUTS), orientation: pick(r.orientation, ORIENTATIONS), tone: pick(r.tone, TONES, d.tone), primary: hex(r.primary, d.primary), secondary: hex(r.secondary, d.secondary),
-    buttonShape: pick(r.buttonShape, SHAPES, d.buttonShape), buttonFill: pick(r.buttonFill, FILLS, d.buttonFill), portfolio: pick(r.portfolio, PORTFOLIOS), motion: pick(r.motion, MOTIONS) };
+    buttonShape: pick(r.buttonShape, SHAPES, d.buttonShape), buttonFill: pick(r.buttonFill, FILLS, d.buttonFill), portfolio: pick(r.portfolio, PORTFOLIOS), motion: pick(r.motion, MOTIONS),
+    finish: pick(r.finish, FINISHES), backdrop: pick(r.backdrop, BACKDROPS), corner: pick(r.corner, CORNERS) };
 }
 function normalizeSections(raw: unknown, purpose: Purpose): Section[] {
   const out: Section[] = [];
@@ -123,14 +132,15 @@ export function normalizeCard(raw: any): Card {
     v: 2, id: rid(r.id), shareId: rid(r.shareId), label: clean(r.label, LIMITS.label) || PURPOSE_INFO[purpose].name, purpose,
     updatedAt: isNaN(Date.parse(r.updatedAt)) ? new Date().toISOString() : new Date(r.updatedAt).toISOString(),
     name: clean(r.name, LIMITS.name), preferredName: clean(r.preferredName, LIMITS.preferred), title: clean(r.title, LIMITS.title), company: clean(r.company, LIMITS.company),
-    monogram: clean(r.monogram, LIMITS.monogram), photo: image(r.photo, 400000), logo: image(r.logo, 250000),
+    monogram: clean(r.monogram, LIMITS.monogram), photo: image(r.photo, 400000), logo: image(r.logo, 250000), tagline: clean(r.tagline, LIMITS.tagline), backdropImage: image(r.backdropImage, 500000),
     contact: { email: safeEmail(c.email), phone: safePhone(c.phone), website: website.startsWith('https:') ? website : '', location: clean(c.location, LIMITS.short) },
     publicContact: { email: pc.email === true, phone: pc.phone === true, website: pc.website === true, location: pc.location === true },
     intro: clean(r.intro, LIMITS.intro),
     experience: arr(r.experience).slice(0, LIMITS.rows).map((x) => ({ id: rid(x?.id), role: clean(x?.role, LIMITS.short), company: clean(x?.company, LIMITS.short), period: clean(x?.period, 32), description: clean(x?.description, LIMITS.desc) })).filter((x) => x.role || x.company),
     qualifications: arr(r.qualifications).slice(0, LIMITS.rows).map((x) => ({ id: rid(x?.id), name: clean(x?.name, LIMITS.short), issuer: clean(x?.issuer, LIMITS.short), year: clean(x?.year, 16) })).filter((x) => x.name),
     services: arr(r.services).slice(0, LIMITS.rows).map((x) => ({ id: rid(x?.id), name: clean(x?.name, LIMITS.short), description: clean(x?.description, LIMITS.desc) })).filter((x) => x.name),
-    projects: arr(r.projects).slice(0, LIMITS.projects).map((x) => ({ id: rid(x?.id), name: clean(x?.name, LIMITS.short), description: clean(x?.description, LIMITS.desc), url: safeUrl(x?.url), image: image(x?.image, 400000) })).filter((x) => x.name),
+    projects: arr(r.projects).slice(0, LIMITS.projects).map((x) => ({ id: rid(x?.id), name: clean(x?.name, LIMITS.short), description: clean(x?.description, LIMITS.desc), url: safeUrl(x?.url), image: image(x?.image, 400000),
+      role: clean(x?.role, LIMITS.short), year: clean(x?.year, 16), challenge: clean(x?.challenge, LIMITS.caseText), approach: clean(x?.approach, LIMITS.caseText), outcome: clean(x?.outcome, LIMITS.caseText), gallery: arr(x?.gallery).map((g) => image(g, 400000)).filter(Boolean).slice(0, LIMITS.gallery) })).filter((x) => x.name),
     skills: strs(r.skills, LIMITS.chips, LIMITS.chip), achievements: strs(r.achievements, LIMITS.items, LIMITS.item), interests: strs(r.interests, LIMITS.chips, LIMITS.chip),
     links: arr(r.links).slice(0, LIMITS.links).map((l) => ({ label: clean(l?.label, LIMITS.chip), url: safeUrl(l?.url) })).filter((l) => l.url).map((l) => ({ ...l, label: l.label || hostOf(l.url) })),
     sections: normalizeSections(r.sections, purpose), style: normalizeStyle(r.style),
@@ -159,3 +169,21 @@ export function publicKeys(c: Card): string[] {
   const v = publicView(c);
   return [...v.sections.filter((s) => s.id !== 'contact' && hasContent(v, s.id)).map((s) => s.id as string), ...CONTACT_KEYS.filter((k) => v.contact[k]).map((k) => 'contact.' + k)];
 }
+
+const when = (v: any) => (isNaN(Date.parse(v)) ? new Date().toISOString() : String(v));
+export const isDay = (v: unknown): v is string => /^\d{4}-\d{2}-\d{2}$/.test(String(v)) && !isNaN(Date.parse(String(v)));
+/** Contacts saved before tags, reminders and history existed come through here unchanged, with empty lists added. */
+export function normalizeContact(e: any): Contact {
+  const card = normalizeCard(e?.card), id = clean(e?.id, 40) || card.id;
+  return { id, card: { ...card, id }, savedAt: when(e?.savedAt), favourite: !!e?.favourite, source: e?.source === 'manual' || e?.source === 'link' ? e.source : 'import',
+    categories: strs(e?.categories, 40, 24), tags: strs(e?.tags, LIMITS.tags, LIMITS.tag),
+    notes: arr(e?.notes).map((n) => ({ id: rid(n?.id), text: String(n?.text ?? '').slice(0, LIMITS.note), at: when(n?.at) })).filter((n) => n.text),
+    followUps: arr(e?.followUps).map((f) => ({ id: rid(f?.id), text: clean(f?.text, LIMITS.item), due: isDay(f?.due) ? f.due : '', done: f?.done ? when(f.done) : '' })).filter((f) => f.text && f.due),
+    history: arr(e?.history).map((h) => ({ at: when(h?.at), text: clean(h?.text, 160) })).filter((h) => h.text).slice(0, 200) };
+}
+export function normalizeBrand(b: any): Brand {
+  return { id: rid(b?.id), name: clean(b?.name, LIMITS.label) || 'Brand', logo: image(b?.logo, 250000), photo: image(b?.photo, 400000), monogram: clean(b?.monogram, LIMITS.monogram), tagline: clean(b?.tagline, LIMITS.tagline),
+    primary: hex(b?.primary, '#1F2F3F'), secondary: hex(b?.secondary, '#7D8F9E'), font: pick(b?.font, FONTS), tone: pick(b?.tone, TONES), template: pick(b?.template, TEMPLATES) };
+}
+export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const dueFollowUps = (contacts: Contact[]) => contacts.flatMap((c) => c.followUps.filter((f) => !f.done).map((f) => ({ contact: c, followUp: f }))).sort((a, b) => a.followUp.due.localeCompare(b.followUp.due));

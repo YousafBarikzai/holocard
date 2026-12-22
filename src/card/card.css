@@ -110,3 +110,27 @@
 @keyframes settle{from{opacity:0;transform:translateY(28px) rotateX(10deg)}}
 @keyframes set{from{transform:translateY(105%)}}
 @keyframes appear{from{opacity:0}}
+
+.pc[data-o=square]{width:calc(var(--u)*80);height:calc(var(--u)*80)}
+.pc[data-corner=sharp],.pc[data-corner=sharp] .pc-face{border-radius:0}
+.pc[data-corner=round],.pc[data-corner=round] .pc-face{border-radius:calc(var(--u)*5)}
+.b em{font-family:var(--f-display);font-size:calc(var(--u)*3.8);color:var(--c-accent);font-style:normal;line-height:1.2}
+
+.bd{position:absolute;inset:0;pointer-events:none;background-size:cover;background-position:center}
+.bd-rules{background-image:repeating-linear-gradient(0deg,transparent 0 calc(var(--u)*6.2 - 1px),color-mix(in srgb,var(--c-ink) 9%,transparent) 0 calc(var(--u)*6.2))}
+.bd-grid{background-image:linear-gradient(color-mix(in srgb,var(--c-ink) 8%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--c-ink) 8%,transparent) 1px,transparent 1px);background-size:calc(var(--u)*6.4) calc(var(--u)*6.4)}
+.bd-margin{right:auto;width:calc(var(--u)*1.8);background:var(--c-accent)}
+
+/* material finishes: how the surface answers the light */
+.pc[data-finish=matte] .light{display:none}
+.pc[data-finish=gloss] .light{background:linear-gradient(115deg,transparent calc(var(--lx) - 22%),rgba(255,255,255,.22) var(--lx),transparent calc(var(--lx) + 22%));opacity:calc(.35 + var(--lift)*.65)}
+.pc[data-finish=gloss][data-tone=light] .light{background:linear-gradient(115deg,transparent calc(var(--lx) - 24%),rgba(90,110,130,.11) var(--lx),transparent calc(var(--lx) + 24%))}
+.pc[data-finish=linen] .pc-face::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--c-ink) 4%,transparent) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,color-mix(in srgb,var(--c-ink) 4%,transparent) 0 1px,transparent 1px 3px)}
+
+/* expressive: the content floats a little above the surface */
+.pc[data-motion=fluid] .f .nm{translate:calc((var(--lx) - 50%)*.04) calc((var(--ly) - 40%)*.04)}
+
+/* changing identity: the next card is laid on top */
+.swap{animation:swap .5s cubic-bezier(.16,.8,.24,1)}
+@keyframes swap{from{opacity:0;transform:translateX(34px) rotate(1.5deg)}}
+html[data-reduce=true] .swap{animation:none}

@@ -8,21 +8,23 @@ import { ProfilePage } from './ProfilePage';
 import { ContactsView } from './ContactsView';
 import { usePublic } from './Home';
 import { ShareSheet } from './Share';
+import { Present } from './Present';
 import { Icon, Seg, Sheet, Switch } from '../ui/ui';
 
 export const Contacts = () => <div className="wrap"><ContactsView store={useContacts()} /></div>;
 
 export function MyProfile() {
-  const card = useActive()!, pub = usePublic(card), nav = useNavigate(), patch = useIdentities((s) => s.patch), [share, setShare] = useState(false);
-  return <div className="main"><div className="topbar"><button className="ib" aria-label="Back" onClick={() => nav('/')}><Icon n="back" /></button><span className="sp" /><button className="btn text" onClick={() => nav('/studio')}>Edit</button><button className="btn" style={{ minHeight: 42 }} onClick={() => setShare(true)}>Share</button></div><ProfilePage card={pub} note={<p>This is what other people see. Private details and hidden sections are left out.</p>} />{share && <ShareSheet card={card} onPatch={patch} onClose={() => setShare(false)} />}</div>;
+  const card = useActive()!, pub = usePublic(card), nav = useNavigate(), patch = useIdentities((s) => s.patch), [share, setShare] = useState(false), [present, setPresent] = useState(false);
+  return <div className="main"><div className="topbar"><button className="ib" aria-label="Back" onClick={() => nav('/')}><Icon n="back" /></button><span className="sp" /><button className="btn text" onClick={() => nav('/studio')}>Edit</button><button className="btn" style={{ minHeight: 42 }} onClick={() => setShare(true)}>Share</button></div><ProfilePage card={pub} onPresent={() => setPresent(true)} note={<p>This is what other people see. Private details and hidden sections are left out.</p>} />{share && <ShareSheet card={card} onPatch={patch} onClose={() => setShare(false)} />}{present && <Present card={pub} onClose={() => setPresent(false)} />}</div>;
 }
 
-export function Received() {
+export function Received({ presenting }: { presenting?: boolean }) {
+  const [present, setPresent] = useState(!!presenting);
   const { payload = '' } = useParams(), nav = useNavigate(), card = useMemo(() => decodeCard(payload), [payload]), { contacts, save } = useContacts(), say = useUI((s) => s.say), mine = useIdentities((s) => s.cards.length > 0);
   if (!card) return <div className="main"><div className="wrap stack" style={{ paddingTop: '22vh' }}><h1 className="h1">This link is incomplete</h1><p className="mute">Part of the address may have been cut off when it was sent. Ask for the link again, or scan the code instead.</p><Link className="btn" to="/" style={{ alignSelf: 'flex-start' }}>Go to HoloCard</Link></div></div>;
   const saved = contacts.find((c) => c.id === card.id), same = saved && Date.parse(saved.card.updatedAt) >= Date.parse(card.updatedAt);
-  return <div className="main"><ProfilePage card={card} enter note={<p>A snapshot shared with HoloCard, dated {new Date(card.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. It does not update itself.</p>} />
-    <div className="dock"><button className="btn" onClick={() => { if (same) return nav('/contacts'); const r = save(card); say(r === 'added' ? `${card.name} saved to contacts` : `${card.name} updated`, { label: 'View', run: () => nav('/contacts') }); }}>{same ? 'Saved, view contacts' : saved ? 'Update contact' : 'Save contact'}</button><button className="btn alt" onClick={() => nav('/')}>{mine ? 'My card' : 'Create yours'}</button></div></div>;
+  return <div className="main"><ProfilePage card={card} enter onPresent={() => setPresent(true)} note={<p>A snapshot shared with HoloCard, dated {new Date(card.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. It does not update itself.</p>} />
+    <div className="dock"><button className="btn" onClick={() => { if (same) return nav('/contacts'); const r = save(card); say(r === 'added' ? `${card.name} saved to contacts` : `${card.name} updated`, { label: 'View', run: () => nav('/contacts') }); }}>{same ? 'Saved, view contacts' : saved ? 'Update contact' : 'Save contact'}</button><button className="btn alt" onClick={() => nav('/')}>{mine ? 'My card' : 'Create yours'}</button></div>{present && <Present card={card} onClose={() => setPresent(false)} />}</div>;
 }
 
 export function Settings() {
@@ -38,7 +40,7 @@ export function Settings() {
 }
 
 const PLANS = [
-  { n: 'Personal', who: 'Everything in HoloCard today', now: true, f: ['Unlimited cards and contacts', 'Five templates and the full Studio', 'QR codes, links and contact files', 'Works offline, no account'] },
+  { n: 'Personal', who: 'Everything in HoloCard today', now: true, f: ['Unlimited cards and contacts', 'Five templates, brand kits and the full Studio', 'QR codes, links, contact files and card images', 'Portfolio case studies and presentation mode', 'Notes, tags and follow-up reminders, stored on this device', 'Works offline, no account'] },
   { n: 'Professional', who: 'For consultants and freelancers', f: ['Your own domain, such as cards.yourname.com', 'Cards that update for everyone who saved them', 'Contacts and notes synchronised between devices', 'Short links that can be switched off'] },
   { n: 'Business', who: 'For teams and companies', f: ['Shared branding and locked templates', 'A company directory', 'Cards issued and withdrawn as people join and leave', 'Central administration'] }
 ];

@@ -6,8 +6,11 @@ import { downloadVCard, fileName, toVCard } from '../data/vcard';
 import { resize } from '../data/image';
 import { useUI } from '../data/store';
 import { Seg, Sheet, Switch } from '../ui/ui';
+import { CardImages } from './CardImage';
 
 const CONTACT_LABEL: Record<ContactKey, string> = { email: 'Email', phone: 'Phone', website: 'Website', location: 'Location' };
+export const needsReview = (c: Card) => !c.reviewed.length || publicKeys(c).some((k) => !c.reviewed.includes(k));
+export const confirmed = (c: Card) => ['card', ...publicKeys(c)];
 const filled = (c: Card, id: (typeof SECTION_IDS)[number]) => (id === 'intro' ? !!c.intro : id === 'contact' ? CONTACT_KEYS.some((k) => c.contact[k]) : c[id].length > 0);
 
 /** Every item that could become public, with a switch. Nothing is shared until this has been confirmed. */
@@ -17,7 +20,7 @@ export function PublicChoices({ card, onPatch }: { card: Card; onPatch: (p: Part
   const contact = CONTACT_KEYS.filter((k) => card.contact[k]), secs = card.sections.filter((s) => s.id !== 'contact' && filled(card, s.id));
   return (
     <div className="box">
-      <div className="li"><div className="sp"><div className="h3">Name, title and company</div><div className="small mute">Always on the card</div></div></div>
+      <div className="li"><div className="sp"><div className="h3">Name, title, company and tagline</div><div className="small mute">Always on the card</div></div></div>
       {contact.map((k) => <div className="li" key={k}><div className="sp"><div className="h3">{CONTACT_LABEL[k]}</div><div className="small mute" style={{ overflowWrap: 'anywhere' }}>{card.contact[k]}</div></div>
         <Switch label={`Make ${CONTACT_LABEL[k].toLowerCase()} public`} on={card.publicContact[k] && vis('contact')} set={(v) => onPatch({ publicContact: { ...(vis('contact') ? card.publicContact : { email: false, phone: false, website: false, location: false }), [k]: v }, ...(v ? { sections: card.sections.map((s) => (s.id === 'contact' ? { ...s, visible: true } : s)) } : {}) })} /></div>)}
       {secs.map((s) => <div className="li" key={s.id}><div className="sp"><div className="h3">{sectionTitle(card, s.id)}</div></div><Switch label={`Make ${SECTION_TITLES[s.id].toLowerCase()} public`} on={s.visible} set={(v) => setVis(s.id, v)} /></div>)}
@@ -27,8 +30,8 @@ export function PublicChoices({ card, onPatch }: { card: Card; onPatch: (p: Part
 
 export function ShareBody({ card: raw, onPatch }: { card: Card; onPatch?: (p: Partial<Card>) => void }) {
   const card = useMemo(() => normalizeCard(raw), [raw]), say = useUI((s) => s.say);
-  const unreviewed = !!onPatch && publicKeys(card).some((k) => !card.reviewed.includes(k));
-  const [editing, setEditing] = useState(unreviewed || (!!onPatch && !card.reviewed.length)), [mode, setMode] = useState<'profile' | 'contact'>('profile');
+  const unreviewed = !!onPatch && needsReview(card);
+  const [editing, setEditing] = useState(unreviewed), [mode, setMode] = useState<'profile' | 'contact'>('profile');
   const [withPhoto, setWithPhoto] = useState(false), [images, setImages] = useState<{ photo?: string; logo?: string }>(), [svg, setSvg] = useState('');
   useEffect(() => {
     let on = true; setImages(undefined);
@@ -45,7 +48,7 @@ export function ShareBody({ card: raw, onPatch }: { card: Card; onPatch?: (p: Pa
     <div className="stack">
       <p className="mute">Choose what people can see on “{card.label}”. Anything switched off stays on this device and is left out of the link, the QR code and the contact file.</p>
       <PublicChoices card={card} onPatch={onPatch} />
-      <button className="btn" onClick={() => { onPatch({ reviewed: publicKeys(card) }); setEditing(false); }}>Confirm and share</button>
+      <button className="btn" onClick={() => { onPatch({ reviewed: confirmed(card) }); setEditing(false); }}>Confirm and share</button>
     </div>
   );
   const copy = async () => { try { await navigator.clipboard.writeText(link); say('Link copied'); } catch { say('Copying is blocked by this browser. Use Share instead.'); } };
@@ -64,6 +67,7 @@ export function ShareBody({ card: raw, onPatch }: { card: Card; onPatch?: (p: Pa
         {(card.photo || card.logo) && onPatch && <div className="li"><div className="sp"><div className="h3">Include photo and logo in the link</div><div className="small mute">Adds a small copy, which makes the link much longer. Never in the QR code.</div></div><Switch label="Include photo and logo in the link" on={withPhoto} set={setWithPhoto} /></div>}
         {onPatch && <button className="li" onClick={() => setEditing(true)}><span className="sp h3">Change what is public</span></button>}
       </div>
+      <CardImages card={card} />
       <p className="info"><b>Links are snapshots.</b> The link itself carries a copy of this profile as it is now. Nothing is uploaded, and later edits do not reach people who already have it. Send a new link when your details change. Anyone holding a link can open it, and it cannot be recalled.</p>
     </div>
   );

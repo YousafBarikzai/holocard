@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useRef } from 'react';
 import { useUI } from '../data/store';
 
 const P: Record<string, string> = {
-  card: 'M4 6h16v12H4zM7.5 14.5h5M7.5 11h3', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c0-3.5 2.8-5.5 6.5-5.5s6.5 2 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.8c2.2.7 3.5 2.4 3.5 5.2',
+  card: 'M4 6h16v12H4zM7.5 14.5h5M7.5 11h3', code: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 20h6v-2', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c0-3.5 2.8-5.5 6.5-5.5s6.5 2 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.8c2.2.7 3.5 2.4 3.5 5.2',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', x: 'M6 6l12 12M18 6 6 18', plus: 'M12 5v14M5 12h14', up: 'M6 14l6-6 6 6', down: 'M6 10l6 6 6-6',
   star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.9-5.2 2.9 1-5.9-4.3-4.1 5.9-.8z', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4', check: 'M5 12.5l4.5 4.5L19 7.5', share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', flip: 'M4 9h13l-3-3M20 15H7l3 3'
 };

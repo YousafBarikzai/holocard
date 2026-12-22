@@ -42,7 +42,7 @@ test('works offline after the first visit', async ({ page: p, context }) => {
 for (const [width, height] of [[320, 640], [360, 780], [768, 1024], [1440, 900]]) {
   test(`no sideways scrolling at ${width}px`, async ({ page: p }) => {
     await p.setViewportSize({ width, height });
-    for (const route of ['/', '/showcase', '/plans', '/settings']) {
+    for (const route of ['/', '/showcase', '/showcase/tour', '/plans', '/settings', '/contacts']) {
       await p.goto('#' + route); await expect(p.locator('h1').first()).toBeAttached(); await p.waitForTimeout(120);
       expect(await p.evaluate(() => [document.documentElement, ...document.querySelectorAll('.main')].some((m) => m.scrollWidth > m.clientWidth + 1)), route).toBe(false);
     }
